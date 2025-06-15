@@ -1,4 +1,5 @@
 DELIMITER //
+-- Registros
 CREATE PROCEDURE sp_register_new_user(
     IN p_telefono VARCHAR(15),
     IN p_correo VARCHAR(50),
@@ -42,6 +43,51 @@ BEGIN
 	ELSE
 		INSERT INTO EMPRESA(nombre, nit, direccion, correo, pass, id_GiroNegocio)
 		VALUES (p_nombre, p_nit, p_direccion, p_correo, p_pass, p_IDGiro);
+	END IF;
+END;
+//
+
+-- Cambios de estado
+CREATE PROCEDURE sp_accept_company(
+	IN p_IdEmpresa INT,
+    IN p_aceptar INT
+)
+BEGIN
+	DECLARE v_exists INT;
+    -- Verificar que exista la emrpesa
+    SELECT COUNT(*) INTO v_exists
+    FROM EMPRESA
+    WHERE id = p_IdEmpresa;
+    
+    IF v_exists = 0 THEN
+		SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'La empresa no existe';
+	ELSE
+		UPDATE EMPRESA
+        SET aceptado = p_aceptar
+        WHERE id = p_IdEmpresa;
+	END IF;
+END;
+//
+
+-- dar de baja
+CREATE PROCEDURE sp_delete_company(
+	IN p_IdEmpresa INT 
+)
+BEGIN
+	DECLARE v_exists INT;
+    
+    SELECT COUNT(*) INTO v_exists
+    FROM EMPRESA
+    WHERE id = p_IdEmpresa;
+    
+    IF v_exists = 0 THEN
+		SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'La empresa no existe';
+	ELSE
+		UPDATE EMPRESA
+		SET estado = FALSE
+		WHERE id = p_IdEmpresa = TRUE;
 	END IF;
 END;
 //
