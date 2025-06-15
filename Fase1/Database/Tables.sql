@@ -2,17 +2,35 @@
 CREATE TABLE IF NOT EXISTS INFO_USUARIOS (
     id INT AUTO_INCREMENT PRIMARY KEY,
     telefono VARCHAR(15) NOT NULL,
-    correo VARCHAR(50) NOT NULL, CHECK (correo REGEXP '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$'),
-    pass VARCHAR(100) NOT NULL
+    correo VARCHAR(50) NOT NULL UNIQUE CHECK (correo REGEXP '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$'),
+    pass VARCHAR(100) NOT NULL UNIQUE
 );
 
 CREATE TABLE IF NOT EXISTS USUARIOS(
 	id INT AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(50) NOT NULL,
     apellido VARCHAR(50) NOT NULL,
-    cui BIGINT NOT NULL, CHECK(LENGTH(CUI) = 13),
+    cui BIGINT NOT NULL UNIQUE CHECK(LENGTH(CUI) = 13),
     genero VARCHAR(10) NOT NULL, CHECK(genero IN('hombre','mujer','trastorno')),
     direccion TEXT NOT NULL,
     fecha_nacimiento DATE,
-    id_InfoUsuario INT NOT NULL, FOREIGN KEY (id_InfoUsuario) REFERENCES INFO_USUARIOS(id)
+    id_InfoUsuario INT NOT NULL, FOREIGN KEY (id_InfoUsuario) REFERENCES INFO_USUARIOS(id),
+    estado BOOLEAN DEFAULT TRUE
+);
+
+CREATE TABLE GIRO_NEGOCIO(
+	id INT AUTO_INCREMENT PRIMARY KEY,
+    tipo_negocio VARCHAR(50) NOT NULL
+);
+
+CREATE TABLE EMPRESA(
+	id INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    nit BIGINT NOT NULL, CHECK(LENGTH(nit) = 9),
+    direccion TEXT NOT NULL,
+    correo VARCHAR(50) NOT NULL UNIQUE CHECK (correo REGEXP '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$'),
+    pass VARCHAR(100) NOT NULL UNIQUE,
+    id_GiroNegocio INT NOT NULL, FOREIGN KEY (id_GiroNegocio) REFERENCES GIRO_NEGOCIO(id),
+    aceptado BOOLEAN DEFAULT FALSE,
+    estado BOOLEAN DEFAULT TRUE
 );
