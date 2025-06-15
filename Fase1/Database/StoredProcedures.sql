@@ -13,7 +13,7 @@ CREATE PROCEDURE sp_register_new_user(
 )
 BEGIN 
 	-- Insertar info de usuarios
-    INSERT INTO INFO_USUARIOS(telefono, correo, pass)
+    INSERT INTO INFO_USUARIOS(telefono, correo, passw)
     VALUES (p_telefono, p_correo, p_pass);
     
     -- Insertar usuarios
@@ -41,7 +41,7 @@ BEGIN
 		SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'El id del giro de negocio no existe';
 	ELSE
-		INSERT INTO EMPRESA(nombre, nit, direccion, correo, pass, id_GiroNegocio)
+		INSERT INTO EMPRESA(nombre, nit, direccion, correo, passw, id_GiroNegocio)
 		VALUES (p_nombre, p_nit, p_direccion, p_correo, p_pass, p_IDGiro);
 	END IF;
 END;
