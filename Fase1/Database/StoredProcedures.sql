@@ -69,4 +69,26 @@ BEGIN
 	END IF;
 END;
 //
+
+-- dar de baja
+CREATE PROCEDURE sp_delete_company(
+	IN p_IdEmpresa INT 
+)
+BEGIN
+	DECLARE v_exists INT;
+    
+    SELECT COUNT(*) INTO v_exists
+    FROM EMPRESA
+    WHERE id = p_IdEmpresa;
+    
+    IF v_exists = 0 THEN
+		SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'La empresa no existe';
+	ELSE
+		UPDATE EMPRESA
+		SET estado = FALSE
+		WHERE id = p_IdEmpresa = TRUE;
+	END IF;
+END;
+//
 DELIMITER ;
