@@ -4,6 +4,7 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_bcrypt import Bcrypt
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity
 from sqlalchemy import create_engine
+from sqlalchemy import func
 from datetime import datetime
 from sqlalchemy.exc import IntegrityError
 
@@ -24,6 +25,88 @@ db = SQLAlchemy(app)
 bcrypt = Bcrypt(app)
 jwt = JWTManager(app)
 
+# ---------- Modelado de tablas ----------
+class INFO_USUARIOS(db.Model):
+    __tablename__ = 'INFO_USUARIOS'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    telefono = db.Column(db.String(15), nullable=False)
+    correo = db.Column(db.String(50), nullable=False, unique=True)
+    passw = db.Column(db.String(128), nullable=False, unique=True)
+
+class USUARIOS(db.Model):
+    __tablename__ = 'USUARIOS'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    nombre = db.Column(db.String(50), nullable=False)
+    apellido = db.Column(db.String(50), nullable=False)
+    cui = db.Column(db.Integer, nullable=False, unique=True)
+    genero = db.Column(db.String(10), nullable=False)
+    direccion = db.Column(db.Text, nullable=False)
+    fecha_nacimiento = db.Column(db.Date, nullable=False)
+    info_usuario_id = db.Column(db.Integer, db.ForeignKey('INFO_USUARIOS.id'), nullable=False)
+    estado = db.Column(db.Boolean, nullable=False, default=True)
+
+class GIRO_NEGOCIO(db.Model):
+    __tablename__ = 'GIRO_NEGOCIO'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    tipo_negocio = db.Column(db.String(50), nullable=False)
+
+class EMPRESA(db.Model):
+    __tablename__ = 'EMPRESA'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    nombre = db.Column(db.String(100), nullable=False)
+    nit = db.Column(db.Integer, nullable=False, unique=True)
+    direccion = db.Column(db.Text, nullable=False)
+    correo = db.Column(db.String(50), nullable=False, unique=True)
+    passw = db.Column(db.String(100), nullable=False, unique=True)
+    id_GiroNegocio = db.Column(db.Integer, db.ForeignKey('GIRO_NEGOCIO.id'), nullable=False)
+    aceptado = db.Column(db.Boolean, nullable=False, default=False)
+    estado = db.Column(db.Boolean, nullable=False, default=True)
+
+class TIPO_CONTRATO(db.Model):
+    __tablename__ = 'TIPO_CONTRATO'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    contrato = db.Column(db.String(15), nullable=False)
+
+class JORNADA_LABORAL(db.Model):
+    __tablename__ = 'JORNADA_LABORAL'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    jornada = db.Column(db.String(15), nullable=False)
+
+class MODALIDAD_TRABAJO(db.Model):
+    __tablename__ = 'MODALIDAD_TRABAJO'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    modalidad = db.Column(db.String(15), nullable=False)
+
+class EMPLEO(db.Model):
+    __tablename__ = 'EMPLEO'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    nombre_puesto = db.Column(db.String(50), nullable=False)
+    sueldo = db.Column(db.Float, nullable=False)
+    descripcion = db.Column(db.Text, nullable=False)
+    id_TipoContrato = db.Column(db.Integer, db.ForeignKey('TIPO_CONTRATO.id'), nullable=False)
+    id_JornadaLaboral = db.Column(db.Integer, db.ForeignKey('JORNADA_LABORAL.id'), nullable=False)
+    id_ModalidadTrabajo = db.Column(db.Integer, db.ForeignKey('MODALIDAD_TRABAJO.id'), nullable=False)
+
+class REQUERIMIENTOS(db.Model):
+    __tablename__ = 'REQUERIMIENTOS'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    requerimiento = db.Column(db.String(50), nullable=False)
+
+class EMPLEO_REQUERIMINETO(db.Model):
+    __tablename__ = 'EMPLEO_REQUERIMINETO'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id_Empleo = db.Column(db.Integer, db.ForeignKey('EMPLEO.id'), nullable=False)
+    id_Requerimiento = db.Column(db.Integer, db.ForeignKey('REQUERIMIENTOS.id'), nullable=False)
+
+class APLICACION_EMPLEO(db.Model):
+    __tablename__ = 'APLICACION_EMPLEO'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id_aplicante = db.Column(db.Integer, db.ForeignKey('USUARIOS.id'), nullable=False)
+    id_puesto = db.Column(db.Integer, db.ForeignKey('EMPLEO_REQUERIMINETO.id'), nullable=False)
+    FechaAplicacion = db.Column(db.DateTime, nullable=False, default=func.now())
+    cv_aplicante = db.Column(db.Text, nullable=False)
+    EstadoCV = db.Column(db.Enum('no visto', 'visto'), nullable=False, default='no visto')
+    EstadoAplicacion = db.Column(db.Enum('en proceso', 'finalista', 'cancelado', 'Finalizado'), nullable=False, default='en proceso') 
 
 # ----------
 # Ejecución de la aplicación
