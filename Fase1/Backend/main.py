@@ -108,6 +108,71 @@ class APLICACION_EMPLEO(db.Model):
     EstadoCV = db.Column(db.Enum('no visto', 'visto'), nullable=False, default='no visto')
     EstadoAplicacion = db.Column(db.Enum('en proceso', 'finalista', 'cancelado', 'Finalizado'), nullable=False, default='en proceso') 
 
+# ---------- Endpoints de registro y autenticación ----------
+
+# Endpoint para registrar a un nuevo usuario
+@app.route('/api/registro/usuario', methods=['POST'])
+def registrar_usuario():
+    try:
+        data = request.get_json()
+        if not data or not all(key in data for key in ['nombre', 'apellido', 'cui', 'genero', 'direccion', 'fecha_nacimiento', 'telefono', 'correo', 'passw']):
+            return jsonify({"error": "Datos incompletos"}), 400
+
+        if len(str(data['cui'])) != 13:
+            return jsonify({"error": "El CUI debe tener 13 dígitos"}), 400
+        
+        if data['genero'] not in ['hombre', 'mujer', 'otro']:
+            return jsonify({"error": "Género inválido"}), 400
+        
+        # Encriptar la contraseña
+        hashed_password = bcrypt.generate_password_hash(data['passw']).decode('utf-8')
+
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+
+        try:
+            cursor.callproc('sp_register_new_user', [ 
+                data['telefono'],
+                data['correo'],  
+                hashed_password,
+                data['nombre'], 
+                data['apellido'], 
+                int(data['cui']), 
+                data['genero'], 
+                data['direccion'], 
+                data['fecha_nacimiento'],
+            ]) 
+            conn.commit()
+            return jsonify({"message": "Usuario registrado correctamente"}), 201
+        
+        except IntegrityError as e:
+            conn.rollback()
+            error_msg = str(e.orig)
+            
+            if 'correo' in error_msg and 'UNIQUE' in error_msg:
+                return jsonify({'error': 'El correo electrónico ya está registrado'}), 400
+            elif 'cui' in error_msg and 'UNIQUE' in error_msg:
+                return jsonify({'error': 'El CUI ya está registrado'}), 400
+            elif 'passw' in error_msg and 'UNIQUE' in error_msg:
+                return jsonify({'error': 'La contraseña ya está en uso'}), 400
+            else:
+                return jsonify({'error': 'Error de datos duplicados'}), 400
+        
+        finally:
+            cursor.close()
+            conn.close()
+    
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+
+
+
+# ---------- Endpoints extras ----------
+@app.route('/api/state', methods=['GET'])
+def get_state():
+    return jsonify({"status": "API is running"}), 200
+
 # ----------
 # Ejecución de la aplicación
 # ----------
