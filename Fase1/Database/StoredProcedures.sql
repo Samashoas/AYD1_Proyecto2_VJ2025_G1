@@ -20,4 +20,29 @@ BEGIN
     VALUES (p_nombre, p_apellido, p_cui, p_genero, p_direccion, p_fecha_nacimiento, LAST_INSERT_ID());
 END;
 //
+
+CREATE PROCEDURE sp_register_new_company(
+	IN p_nombre VARCHAR(100),
+    IN P_nit BIGINT,
+    IN p_direccion TEXT,
+    IN P_correo VARCHAR(50),
+    IN p_pass VARCHAR(100),
+    IN p_IdGiro INT
+)
+BEGIN
+	DECLARE v_count INT;
+    -- Verificar si existe el ID del giro de negocio
+    SELECT COUNT(*) INTO v_count
+    FROM GIRO_NEGOCIO
+    WHERE id = p_IdGiro;
+    
+    IF v_count = 0 THEN
+		SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'El id del giro de negocio no existe';
+	ELSE
+		INSERT INTO EMPRESA(nombre, nit, direccion, correo, pass, id_GiroNegocio)
+		VALUES (p_nombre, p_nit, p_direccion, p_correo, p_pass, p_IDGiro);
+	END IF;
+END;
+//
 DELIMITER ;
