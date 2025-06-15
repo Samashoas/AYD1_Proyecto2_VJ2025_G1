@@ -77,7 +77,8 @@ CREATE TABLE IF NOT EXISTS APLICACION_EMPLEO(
 	id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     id_aplicante INT NOT NULL, FOREIGN KEY (id_aplicante) REFERENCES USUARIOS(id),
     id_puesto INT NOT NULL, FOREIGN KEY (id_puesto) REFERENCES EMPLEO_REQUERIMIENTO(id),
-    FechaAplicacion DATE NOT NULL,
+    FechaAplicacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    cv_aplicante MEDIUMBLOB NOT NULL,
     EstadoCV ENUM('no visto', 'visto') NOT NULL DEFAULT 'no visto',
     EstadoAplicacion ENUM('en proceso', 'finalista', 'cancelado', 'Finalizado') NOT NULL DEFAULT 'en proceso'
 );
