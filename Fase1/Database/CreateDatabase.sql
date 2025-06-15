@@ -1,0 +1,3 @@
+DROP DATABASE IF EXISTS TechTrabajo;
+CREATE DATABASE IF NOT EXISTS TechTrabajo;
+USE TechTrabajo;
