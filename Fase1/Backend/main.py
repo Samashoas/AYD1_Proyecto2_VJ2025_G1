@@ -42,7 +42,7 @@ class USUARIOS(db.Model):
     genero = db.Column(db.String(10), nullable=False)
     direccion = db.Column(db.Text, nullable=False)
     fecha_nacimiento = db.Column(db.Date, nullable=False)
-    info_usuario_id = db.Column(db.Integer, db.ForeignKey('INFO_USUARIOS.id'), nullable=False)
+    id_InfoUsuario = db.Column(db.Integer, db.ForeignKey('INFO_USUARIOS.id'), nullable=False)
     estado = db.Column(db.Boolean, nullable=False, default=True)
 
 class GIRO_NEGOCIO(db.Model):
@@ -214,6 +214,111 @@ def registrar_empresa():
             cursor.close()
             conn.close()
 
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# ---------- Endpoints de autenticación ----------
+
+# Endpoint para login de usuarios
+@app.route('/api/login/usuario', methods=['POST'])
+def login_usuario():
+    try:
+        data = request.get_json()
+        if not data or not all(key in data for key in ['correo', 'passw']):
+            return jsonify({"error": "Correo y contraseña son requeridos"}), 400
+        
+        correo = data['correo']
+        passw = data['passw']
+        
+        info_usuario = INFO_USUARIOS.query.filter_by(correo=correo).first()
+        
+        if not info_usuario:
+            return jsonify({"error": "Usuario no encontrado"}), 401
+        
+        if not bcrypt.check_password_hash(info_usuario.passw, passw):
+            return jsonify({"error": "Contraseña incorrecta"}), 401
+        
+        # Buscar datos completos del usuario
+        usuario = USUARIOS.query.filter_by(id_InfoUsuario=info_usuario.id).first()
+        
+        if not usuario:
+            return jsonify({"error": "Datos de usuario incompletos"}), 401
+        
+        # Verificar que el usuario esté activo
+        if not usuario.estado:
+            return jsonify({"error": "Usuario desactivado"}), 401
+        
+        # Crear token JWT
+        token_data = {
+            'user_id': usuario.id,
+            'info_user_id': info_usuario.id,
+            'correo': info_usuario.correo,
+            'nombre_completo': f"{usuario.nombre} {usuario.apellido}"
+        }
+        
+        access_token = create_access_token(identity=token_data)
+        
+        return jsonify({
+            "message": "Login exitoso",
+            "access_token": access_token,
+            "token_type": "Bearer",
+            "user_data": {
+                "id": usuario.id,
+                "nombre": usuario.nombre,
+                "apellido": usuario.apellido,
+                "correo": info_usuario.correo,
+                "telefono": info_usuario.telefono
+            }
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+@app.route('/api/login/empresa', methods=['POST'])
+def login_empresa():
+    try:
+        data = request.get_json()
+        if not data or not all(key in data for key in ['correo', 'passw']):
+            return jsonify({"error": "Correo y contraseña son requeridos"}), 400
+        
+        correo = data['correo']
+        passw = data['passw']
+        
+        empresa = EMPRESA.query.filter_by(correo=correo).first()
+        
+        if not empresa:
+            return jsonify({"error": "Empresa no encontrada"}), 401
+        if not bcrypt.check_password_hash(empresa.passw, passw):
+            return jsonify({"error": "Contraseña incorrecta"}), 401
+        
+        # Verificar que la empresa esté activa
+        if not empresa.estado:
+            return jsonify({"error": "Empresa desactivada"}), 401
+        
+        if not empresa.aceptado:
+            return jsonify({"error": "Empresa no aceptada"}), 401
+        
+        # Crear token JWT
+        token_data = {
+            'empresa_id': empresa.id,
+            'correo': empresa.correo,
+            'nombre_empresa': empresa.nombre
+        }
+        
+        access_token = create_access_token(identity=token_data)
+        
+        return jsonify({
+            "message": "Login exitoso",
+            "access_token": access_token,
+            "token_type": "Bearer",
+            "empresa_data": {
+                "id": empresa.id,
+                "nombre": empresa.nombre,
+                "correo": empresa.correo,
+                "telefono": empresa.telefono
+            }
+        }), 200
+        
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
