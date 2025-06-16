@@ -56,6 +56,7 @@ class EMPRESA(db.Model):
     nombre = db.Column(db.String(100), nullable=False)
     nit = db.Column(db.Integer, nullable=False, unique=True)
     direccion = db.Column(db.Text, nullable=False)
+    telefono = db.Column(db.String(15), nullable=False)
     correo = db.Column(db.String(50), nullable=False, unique=True)
     passw = db.Column(db.String(100), nullable=False, unique=True)
     id_GiroNegocio = db.Column(db.Integer, db.ForeignKey('GIRO_NEGOCIO.id'), nullable=False)
@@ -86,6 +87,7 @@ class EMPLEO(db.Model):
     id_TipoContrato = db.Column(db.Integer, db.ForeignKey('TIPO_CONTRATO.id'), nullable=False)
     id_JornadaLaboral = db.Column(db.Integer, db.ForeignKey('JORNADA_LABORAL.id'), nullable=False)
     id_ModalidadTrabajo = db.Column(db.Integer, db.ForeignKey('MODALIDAD_TRABAJO.id'), nullable=False)
+    id_Empresa = db.Column(db.Integer, db.ForeignKey('EMPRESA.id'), nullable=False)
 
 class REQUERIMIENTOS(db.Model):
     __tablename__ = 'REQUERIMIENTOS'
@@ -165,8 +167,55 @@ def registrar_usuario():
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
+# Enpoint para registrar a una nueva empresa
+@app.route('/api/registro/empresa', methods=['POST'])
+def registrar_empresa():
+    try:
+        data = request.get_json()
+        if not data or not all(key in data for key in ['nombre', 'nit', 'direccion', 'correo', 'passw', 'id_GiroNegocio', 'telefono']):
+            return jsonify({"error": "Datos incompletos"}), 400
+        
+        if len(str(data['nit'])) != 9:
+            return jsonify({"error": "El NIT debe tener 9 dígitos"}), 400
 
+        # Encriptar la contraseña
+        hashed_password = bcrypt.generate_password_hash(data['passw']).decode('utf-8')
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.callproc('sp_register_new_company', [
+                data['nombre'],
+                int(data['nit']),
+                data['direccion'],
+                data['correo'],
+                hashed_password,
+                int(data['id_GiroNegocio']),
+                data['telefono']
+            ])
+            conn.commit()
+            return jsonify({"message": "Empresa registrada correctamente"}), 201
+        
+        except IntegrityError as e:
+            conn.rollback()
+            error_msg = str(e.orig)
+            
+            if 'correo' in error_msg and 'UNIQUE' in error_msg:
+                return jsonify({'error': 'El correo electrónico ya está registrado'}), 400
+            elif 'nit' in error_msg and 'UNIQUE' in error_msg:
+                return jsonify({'error': 'El NIT ya está registrado'}), 400
+            elif 'passw' in error_msg and 'UNIQUE' in error_msg:
+                return jsonify({'error': 'La contraseña ya está en uso'}), 400
+            elif 'El id del giro de negocio no existe' in error_msg:
+                return jsonify({'error': 'El giro de negocio especificado no existe'}), 400
+            else:
+                return jsonify({'error': 'Error de datos duplicados'}), 400
+        
+        finally:
+            cursor.close()
+            conn.close()
 
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
 # ---------- Endpoints extras ----------
 @app.route('/api/state', methods=['GET'])
