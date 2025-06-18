@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Container, Card, Row, Col, Spinner, Badge, Button, Form, InputGroup, Modal, Alert, Tab, Tabs, Table } from 'react-bootstrap';
-import { FaSearch, FaMapMarkerAlt, FaMoneyBillWave, FaClock, FaStar, FaFilter, FaFileUpload, FaEye, FaTrash, FaBuilding, FaGraduationCap, FaLanguage, FaBirthdayCake, FaCalendarAlt } from 'react-icons/fa';
+import { FaSearch, FaMapMarkerAlt, FaMoneyBillWave, FaClock, FaStar, FaFilter, FaFileUpload, FaEye, FaTrash, FaBuilding, FaGraduationCap, FaLanguage, FaBirthdayCake, FaCalendarAlt, FaSignOutAlt } from 'react-icons/fa';
 
 const Usr = () => {
+  const navigate = useNavigate();
   const [trabajos, setTrabajos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
@@ -23,6 +25,12 @@ const Usr = () => {
   // Estados para confirmación de eliminación
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [aplicacionAEliminar, setAplicacionAEliminar] = useState(null);
+
+  // Función para cerrar sesión
+  const handleLogout = () => {
+    // Aquí podrías agregar lógica adicional como limpiar localStorage
+    navigate('/loginusr');
+  };
 
   // Áreas disponibles
   const areas = [
@@ -322,6 +330,19 @@ const Usr = () => {
 
   return (
     <Container className="my-4">
+      
+      <div className="d-flex justify-content-between align-items-center mb-4">
+      <h1 className="m-0">Panel de Usuario</h1>
+      <Button 
+        variant="outline-danger" 
+        size="sm"
+        onClick={handleLogout}
+        className="d-flex align-items-center"
+      >
+        <FaSignOutAlt className="me-1" /> Cerrar Sesión
+      </Button>
+      </div>
+
       <Tabs activeKey={activeTab} onSelect={(k) => setActiveTab(k)} className="mb-4">
         {/* TAB: BUSCAR EMPLEOS */}
         <Tab eventKey="buscar" title="Buscar Empleos">
@@ -746,5 +767,4 @@ const Usr = () => {
   );
 };
 
-// npm install icons
 export default Usr;
