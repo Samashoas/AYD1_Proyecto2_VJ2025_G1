@@ -1,10 +1,11 @@
+from functools import wraps
 import hashlib
 import secrets
 from flask import Flask, request, jsonify, Response
 from flask_cors import CORS
 from flask_sqlalchemy import SQLAlchemy
 from flask_bcrypt import Bcrypt
-from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity
+from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity, get_jwt
 from sqlalchemy import create_engine
 from sqlalchemy import func
 from datetime import datetime, timedelta
@@ -326,7 +327,6 @@ def login_empresa():
 
 # Endpoinst  para la parte del administrador, se hará en dos pasos, el primero
 # con corroe y contraseña normal, genera un token temporal y ya lueog hace la desencrpitación.
-# Almacén temporal para tokens de admin (en producción usar Redis)
 admin_temp_tokens = {}
 
 # Configuración del administrador
@@ -362,7 +362,7 @@ def admin_login_step1():
         
         # Generar token temporal simple
         temp_token = secrets.token_urlsafe(32)
-        expiry = datetime.utcnow() + timedelta(minutes=10)
+        expiry = datetime.utcnow() + timedelta(minutes=55)
         
         # Guardar en almacén temporal
         admin_temp_tokens[temp_token] = {
@@ -439,8 +439,14 @@ def admin_login_step2():
         }
         
         final_token = create_access_token(
-            identity=admin_data,
-            expires_delta=timedelta(hours=8)
+            identity='admin',  # Antes metía un objeto y ahora solo un string
+            expires_delta=timedelta(hours=8),
+            additional_claims={  # <- DATOS ADICIONALES VAN AQUÍ
+                'correo': admin_data['correo'],
+                'role': 'admin',
+                'authenticated': True,
+                'login_time': datetime.utcnow().isoformat()
+            }
         )
         
         return jsonify({
@@ -457,6 +463,7 @@ def admin_login_step2():
     except Exception as e:
         return jsonify({'error': f'Error: {str(e)}'}), 500
 
+# Esta se puede borrar después, sólo es para progbar en postman.
 @app.route('/api/admin/get-encrypted-password', methods=['GET'])
 def get_encrypted_password():
     try:
@@ -469,6 +476,134 @@ def get_encrypted_password():
         
     except Exception as e:
         return jsonify({'error': f'Error generando contraseña: {str(e)}'}), 500
+
+# ---------- Endpoints de administrador ----------
+def admin_required(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        try:
+            from flask_jwt_extended import verify_jwt_in_request, get_jwt_identity, get_jwt
+            verify_jwt_in_request()
+            current_user_identity = get_jwt_identity()
+            if current_user_identity != 'admin':
+                return jsonify({"error": "Acceso denegado. No es administrador."}), 403
+            
+            # Obtener claims adicionales
+            claims = get_jwt()
+            if not claims.get('authenticated'):
+                return jsonify({"error": "Autenticación incompleta."}), 403
+            
+            # Crear datos del admin
+            admin_data = {
+                'identity': current_user_identity,
+                'email': claims.get('email', ''),
+                'role': claims.get('role', ''),
+                'authenticated': claims.get('authenticated', False)
+            }
+            
+            return f(admin_data, *args, **kwargs)
+            
+        except Exception as e:
+            error_msg = str(e)
+            if 'Invalid payload string' in error_msg:
+                return jsonify({"error": "Token JWT corrupto. Vuelva a iniciar sesión."}), 401
+            elif 'utf-8' in error_msg:
+                return jsonify({"error": "Error de codificación en token. Vuelva a iniciar sesión."}), 401
+            elif 'decode' in error_msg:
+                return jsonify({"error": "Token inválido. Vuelva a iniciar sesión."}), 401
+            else:
+                return jsonify({"error": f"Error de autenticación: {error_msg}"}), 401
+    
+    return wrapper
+
+# Endpoint para obtener empresas pendientes de aprobación
+@app.route('/api/admin/empresas/pendientes', methods=['GET'])
+@admin_required
+def obtener_empresas_pendientes(current_user):
+    try:
+        # Usar la vista para obtener empresas no aceptadas
+        query = """ SELECT id, nombre, nit, correo, direccion, tipo_negocio FROM vw_NON_accepted_companies ORDER BY nombre ASC"""
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute(query)
+            empresas = cursor.fetchall()
+            # Obtener teléfonos de las empresas (no está en la vista)
+            empresas_list = []
+            for empresa in empresas:
+                # Obtener teléfono de la tabla EMPRESA
+                cursor.execute("SELECT telefono FROM EMPRESA WHERE id = %s", (empresa[0],))
+                telefono_result = cursor.fetchone()
+                telefono = telefono_result[0] if telefono_result else "No disponible"
+                empresas_list.append({
+                    "id": empresa[0],
+                    "nombre": empresa[1],
+                    "nit": empresa[2],
+                    "correo": empresa[3],
+                    "direccion": empresa[4],
+                    "giro_negocio": empresa[5],
+                    "telefono": telefono
+                })
+            
+            return jsonify({
+                "message": "Empresas pendientes obtenidas exitosamente",
+                "total": len(empresas_list),
+                "empresas": empresas_list
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+
+# Endpoint para aceptar o rechazar empresa
+@app.route('/api/admin/empresas/<int:empresa_id>/aprobar', methods=['PUT'])
+@admin_required
+def aprobar_empresa(current_user, empresa_id):
+    try:
+        data = request.get_json()
+        if not data or 'aceptar' not in data:
+            return jsonify({"error": "Se requiere el campo 'aceptar' (true/false)"}), 400
+        
+        aceptar = data['aceptar']
+        if not isinstance(aceptar, bool):
+            return jsonify({"error": "El campo 'aceptar' debe ser true o false"}), 400
+        
+        # Convertir boolean a int para el stored procedure
+        aceptar_int = 1 if aceptar else 0
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.callproc('sp_accept_company', [empresa_id, aceptar_int])
+            conn.commit()
+            accion = "aceptada" if aceptar else "rechazada"
+            return jsonify({
+                "message": f"Empresa {accion} exitosamente",
+                "empresa_id": empresa_id,
+                "aceptada": aceptar
+            }), 200
+            
+        except Exception as e:
+            conn.rollback()
+            error_msg = str(e)
+            
+            if 'La empresa no existe' in error_msg:
+                return jsonify({'error': 'La empresa especificada no existe'}), 404
+            else:
+                return jsonify({'error': f'Error al procesar solicitud: {str(e)}'}), 400
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
 
 # ---------- Endpoints extras ----------
 @app.route('/api/state', methods=['GET'])
