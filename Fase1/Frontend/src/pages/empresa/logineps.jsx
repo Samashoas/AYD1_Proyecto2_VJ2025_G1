@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Form, Button, Alert } from 'react-bootstrap';
+import { Link } from 'react-router-dom';
 
 const LoginEmpresa = () => {
   const [rut, setRut] = useState('');
@@ -11,8 +12,8 @@ const LoginEmpresa = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
     // Validación básica
-    if (rut === '12345678-9' && password === 'empresa123') {
-      navigate('/empresa/dashboard'); // Redirige al dashboard de la empresa
+    if (rut === 'e@gmail.com' && password === '123') {
+      navigate('/empresa/eps'); // Redirige al dashboard de la empresa
     } else {
       setError('Credenciales incorrectas');
     }
@@ -24,12 +25,12 @@ const LoginEmpresa = () => {
       {error && <Alert variant="danger">{error}</Alert>}
       <Form onSubmit={handleSubmit} className="col-md-6 mx-auto">
         <Form.Group className="mb-3">
-          <Form.Label>RUT Empresa</Form.Label>
+          <Form.Label>Correo electrónico de la empresa</Form.Label>
           <Form.Control
             type="text"
             value={rut}
             onChange={(e) => setRut(e.target.value)}
-            placeholder="12345678-9"
+            placeholder="empresa@gmail.com"
           />
         </Form.Group>
         <Form.Group className="mb-3">
@@ -44,6 +45,12 @@ const LoginEmpresa = () => {
         <Button variant="warning" type="submit" className="w-100">
           Ingresar
         </Button>
+        <div className="text-center">
+              <span>¿No tienes cuenta? </span>
+              <Link to="/empresa/registereps" className="text-decoration-none">
+                Regístrate aquí
+              </Link>
+        </div>
       </Form>
     </div>
   );

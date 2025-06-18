@@ -10,8 +10,8 @@ const LoginAdmin = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    // Validación básica (reemplaza con tu lógica real)
-    if (email === 'admin@example.com' && password === 'admin123') {
+   
+    if (email === 'a@gmail.com' && password === '123') {
       navigate('/admin/dashboard'); // Redirige al dashboard de admin
     } else {
       setError('Credenciales incorrectas');
