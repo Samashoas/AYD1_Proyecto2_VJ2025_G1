@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 from flask import Flask, request, jsonify, Response
 from flask_cors import CORS
 from flask_sqlalchemy import SQLAlchemy
@@ -5,7 +7,7 @@ from flask_bcrypt import Bcrypt
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity
 from sqlalchemy import create_engine
 from sqlalchemy import func
-from datetime import datetime
+from datetime import datetime, timedelta
 from sqlalchemy.exc import IntegrityError
 
 DB_USER = "root"
@@ -321,6 +323,152 @@ def login_empresa():
         
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Endpoinst  para la parte del administrador, se hará en dos pasos, el primero
+# con corroe y contraseña normal, genera un token temporal y ya lueog hace la desencrpitación.
+# Almacén temporal para tokens de admin (en producción usar Redis)
+admin_temp_tokens = {}
+
+# Configuración del administrador
+ADMIN_EMAIL = "admin@gmail.com"
+ADMIN_PASSWORD = "Contra01"
+ADMIN_FILE_PASSWORD = "ContraSegura123"
+
+# Función de encriptación simple
+def encrypt_password(password):
+    salt = "ayd1_salt_2025"
+    return hashlib.sha256((password + salt).encode()).hexdigest()
+
+def verify_encrypted_password(encrypted_password):
+    expected = encrypt_password(ADMIN_FILE_PASSWORD)
+    return encrypted_password == expected
+
+# ---------- Endpoints simplificados para admin ----------
+
+@app.route('/api/admin/login/step1', methods=['POST'])
+def admin_login_step1():
+    try:
+        data = request.get_json()
+        
+        if not data or 'correo' not in data or 'passw' not in data:
+            return jsonify({"error": "correo y contraseña son requeridos"}), 400
+        
+        correo = data['correo']
+        passw = data['passw']
+        
+        # Validar credenciales básicas
+        if correo != ADMIN_EMAIL or passw != ADMIN_PASSWORD:
+            return jsonify({"error": "Credenciales incorrectas"}), 401
+        
+        # Generar token temporal simple
+        temp_token = secrets.token_urlsafe(32)
+        expiry = datetime.utcnow() + timedelta(minutes=10)
+        
+        # Guardar en almacén temporal
+        admin_temp_tokens[temp_token] = {
+            'correo': correo,
+            'step': 1,
+            'expires': expiry
+        }
+        
+        return jsonify({
+            "message": "Primer paso completado. Suba el archivo auth.ayd1",
+            "temp_token": temp_token,
+            "expires_in": "10 minutos",
+            "next_step": "/api/admin/login/step2"
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Error: {str(e)}'}), 500
+
+@app.route('/api/admin/login/step2', methods=['POST'])
+def admin_login_step2():
+    try:
+        # Obtener token temporal del header
+        auth_header = request.headers.get('Authorization')
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({"error": "Token temporal requerido"}), 401
+        
+        temp_token = auth_header.split(' ')[1]
+        
+        # Verificar token temporal
+        if temp_token not in admin_temp_tokens:
+            return jsonify({"error": "Token temporal inválido"}), 401
+        
+        token_data = admin_temp_tokens[temp_token]
+        
+        # Verificar expiración
+        if datetime.utcnow() > token_data['expires']:
+            del admin_temp_tokens[temp_token]
+            return jsonify({"error": "Token temporal expirado"}), 401
+        
+        # Verificar que sea paso 1
+        if token_data['step'] != 1:
+            return jsonify({"error": "Paso inválido"}), 401
+        
+        # Procesar archivo o contraseña encriptada
+        encrypted_password = None
+        
+        if 'file' in request.files:
+            file = request.files['file']
+            if file.filename != 'auth.ayd1':
+                return jsonify({"error": "El archivo debe llamarse 'auth.ayd1'"}), 400
+            encrypted_password = file.read().decode('utf-8').strip()
+            
+        elif request.is_json:
+            data = request.get_json()
+            if 'encrypted_password' not in data:
+                return jsonify({"error": "Se requiere 'encrypted_password' o archivo"}), 400
+            encrypted_password = data['encrypted_password']
+            
+        else:
+            return jsonify({"error": "Se requiere archivo auth.ayd1 o encrypted_password"}), 400
+        
+        # Verificar contraseña encriptada
+        if not verify_encrypted_password(encrypted_password):
+            return jsonify({"error": "Contraseña del archivo incorrecta"}), 401
+        
+        # Limpiar token temporal
+        del admin_temp_tokens[temp_token]
+        
+        # Crear token JWT final (más simple)
+        admin_data = {
+            'correo': token_data['correo'],
+            'role': 'admin',
+            'authenticated': True
+        }
+        
+        final_token = create_access_token(
+            identity=admin_data,
+            expires_delta=timedelta(hours=8)
+        )
+        
+        return jsonify({
+            "message": "Autenticación completada exitosamente",
+            "access_token": final_token,
+            "token_type": "Bearer",
+            "admin_data": {
+                "correo": token_data['correo'],
+                "role": "admin",
+                "expires_in": "8 horas"
+            }
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Error: {str(e)}'}), 500
+
+@app.route('/api/admin/get-encrypted-password', methods=['GET'])
+def get_encrypted_password():
+    try:
+        encrypted_password = encrypt_password("ContraSegura123")    
+        return jsonify({
+            "encrypted_password": encrypted_password,
+            "original_password": "ContraSegura123",
+            "note": "Guarda esta contraseña encriptada en el archivo auth.ayd1"
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Error generando contraseña: {str(e)}'}), 500
 
 # ---------- Endpoints extras ----------
 @app.route('/api/state', methods=['GET'])
