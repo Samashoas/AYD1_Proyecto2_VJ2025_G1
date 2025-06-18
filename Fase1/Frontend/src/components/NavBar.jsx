@@ -1,11 +1,28 @@
 import React from 'react'
 import { Navbar, Container, Nav, Button } from 'react-bootstrap'
+import { useNavigate } from 'react-router-dom'
 
 const NavBar = ({ rol, setRol }) => {
+  const navigate = useNavigate()
+
   const handleRoleChange = (nuevoRol) => {
     setRol(nuevoRol)
-    // Aquí redirigirías al login correspondiente
-    // Por ahora solo cambia el estado para demostración
+    
+    // Redirigir según el rol seleccionado
+    switch(nuevoRol) {
+      case 'admin':
+        navigate('/loginad')
+        break
+      case 'usuario':
+        navigate('/loginusr')
+        break
+      case 'empresa':
+        navigate('/logineps')
+        break
+      default:
+        navigate('/')
+    }
+    
     console.log(`Redirigiendo a login de ${nuevoRol}`)
   }
 
