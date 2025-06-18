@@ -76,191 +76,199 @@ const RegisterEmpresa = () => {
   }
 
   return (
-    <Container className="py-5">
-      <Row className="justify-content-center">
-        <Col lg={8}>
-          <Card className="shadow-sm border-0">
-            <Card.Body className="p-4 p-md-5">
-              <div className="text-center mb-4">
-                <h2 className="fw-bold text-primary">
-                  <FaBuilding className="me-2" />
-                  Registro de Empresa
-                </h2>
-                <p className="text-muted">
-                  Completa el formulario para registrar tu empresa en la plataforma
-                </p>
-              </div>
-
-              <Form onSubmit={handleSubmit}>
-                {/* Sección de información de la empresa */}
-                <div className="mb-4">
-                  <h5 className="mb-3 text-primary">
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <Container className="flex-grow-1 py-5">
+        <Row className="justify-content-center">
+          <Col lg={8}>
+            <Card className="shadow-sm border-0">
+              <Card.Body className="p-4 p-md-5">
+                <div className="text-center mb-4">
+                  <h2 className="fw-bold text-warning">
                     <FaBuilding className="me-2" />
-                    Información de la Empresa
-                  </h5>
-                  
-                  <FloatingLabel controlId="nombreEmpresa" label="Nombre de la empresa*" className="mb-3">
-                    <Form.Control
-                      type="text"
-                      name="nombreEmpresa"
-                      placeholder="Nombre de la empresa"
-                      value={formData.nombreEmpresa}
-                      onChange={handleChange}
-                      isInvalid={!!errors.nombreEmpresa}
-                      className="border-2"
-                    />
-                    <Form.Control.Feedback type="invalid">
-                      {errors.nombreEmpresa}
-                    </Form.Control.Feedback>
-                  </FloatingLabel>
-
-                  <Row>
-                    <Col md={6} className="mb-3">
-                      <FloatingLabel controlId="nit" label="NIT*" className="mb-3">
-                        <Form.Control
-                          type="text"
-                          name="nit"
-                          placeholder="NIT"
-                          value={formData.nit}
-                          onChange={handleChange}
-                          isInvalid={!!errors.nit}
-                          className="border-2"
-                        />
-                        <Form.Control.Feedback type="invalid">
-                          {errors.nit}
-                        </Form.Control.Feedback>
-                      </FloatingLabel>
-                    </Col>
-                    <Col md={6} className="mb-3">
-                      <FloatingLabel controlId="telefono" label="Teléfono*" className="mb-3">
-                        <Form.Control
-                          type="tel"
-                          name="telefono"
-                          placeholder="Teléfono"
-                          value={formData.telefono}
-                          onChange={handleChange}
-                          isInvalid={!!errors.telefono}
-                          className="border-2"
-                        />
-                        <Form.Control.Feedback type="invalid">
-                          {errors.telefono}
-                        </Form.Control.Feedback>
-                      </FloatingLabel>
-                    </Col>
-                  </Row>
-
-                  <FloatingLabel controlId="direccion" label="Dirección física*" className="mb-3">
-                    <Form.Control
-                      type="text"
-                      name="direccion"
-                      placeholder="Dirección física"
-                      value={formData.direccion}
-                      onChange={handleChange}
-                      isInvalid={!!errors.direccion}
-                      className="border-2"
-                    />
-                    <Form.Control.Feedback type="invalid">
-                      {errors.direccion}
-                    </Form.Control.Feedback>
-                  </FloatingLabel>
-
-                  <FloatingLabel controlId="giroNegocio" label="Giro de negocio*" className="mb-3">
-                    <Form.Control
-                      type="text"
-                      name="giroNegocio"
-                      placeholder="Giro de negocio"
-                      value={formData.giroNegocio}
-                      onChange={handleChange}
-                      isInvalid={!!errors.giroNegocio}
-                      className="border-2"
-                    />
-                    <Form.Control.Feedback type="invalid">
-                      {errors.giroNegocio}
-                    </Form.Control.Feedback>
-                  </FloatingLabel>
-                </div>
-
-                {/* Sección de credenciales */}
-                <div className="mb-4">
-                  <h5 className="mb-3 text-primary">
-                    <FaLock className="me-2" />
-                    Credenciales de Acceso
-                  </h5>
-
-                  <FloatingLabel controlId="email" label="Correo electrónico*" className="mb-3">
-                    <Form.Control
-                      type="email"
-                      name="email"
-                      placeholder="Correo electrónico"
-                      value={formData.email}
-                      onChange={handleChange}
-                      isInvalid={!!errors.email}
-                      className="border-2"
-                    />
-                    <Form.Control.Feedback type="invalid">
-                      {errors.email}
-                    </Form.Control.Feedback>
-                  </FloatingLabel>
-
-                  <Row>
-                    <Col md={6} className="mb-3">
-                      <FloatingLabel controlId="password" label="Contraseña*" className="mb-3">
-                        <Form.Control
-                          type="password"
-                          name="password"
-                          placeholder="Contraseña"
-                          value={formData.password}
-                          onChange={handleChange}
-                          isInvalid={!!errors.password}
-                          className="border-2"
-                        />
-                        <Form.Text className="text-muted small">
-                          Mínimo 8 caracteres con 1 mayúscula, 1 minúscula y 1 número
-                        </Form.Text>
-                        <Form.Control.Feedback type="invalid">
-                          {errors.password}
-                        </Form.Control.Feedback>
-                      </FloatingLabel>
-                    </Col>
-                    <Col md={6} className="mb-3">
-                      <FloatingLabel controlId="confirmPassword" label="Confirmar Contraseña*" className="mb-3">
-                        <Form.Control
-                          type="password"
-                          name="confirmPassword"
-                          placeholder="Confirmar Contraseña"
-                          value={formData.confirmPassword}
-                          onChange={handleChange}
-                          isInvalid={!!errors.confirmPassword}
-                          className="border-2"
-                        />
-                        <Form.Control.Feedback type="invalid">
-                          {errors.confirmPassword}
-                        </Form.Control.Feedback>
-                      </FloatingLabel>
-                    </Col>
-                  </Row>
-                </div>
-
-                <div className="d-grid mb-3">
-                  <Button variant="primary" type="submit" size="lg" className="py-2 fw-bold">
-                    Registrar Empresa
-                  </Button>
-                </div>
-
-                <div className="text-center mt-3">
+                    Registro de Empresa
+                  </h2>
                   <p className="text-muted">
-                    ¿Ya tienes cuenta?{' '}
-                    <Link to="/logineps" className="text-primary fw-semibold text-decoration-none">
-                      Inicia sesión aquí
-                    </Link>
+                    Completa el formulario para registrar tu empresa en la plataforma
                   </p>
                 </div>
-              </Form>
-            </Card.Body>
-          </Card>
-        </Col>
-      </Row>
-    </Container>
+
+                <Form onSubmit={handleSubmit}>
+                  {/* Sección de información de la empresa */}
+                  <div className="mb-4">
+                    <h5 className="mb-3 text-warning">
+                      <FaBuilding className="me-2" />
+                      Información de la Empresa
+                    </h5>
+                    
+                    <FloatingLabel controlId="nombreEmpresa" label="Nombre de la empresa*" className="mb-3">
+                      <Form.Control
+                        type="text"
+                        name="nombreEmpresa"
+                        placeholder="Nombre de la empresa"
+                        value={formData.nombreEmpresa}
+                        onChange={handleChange}
+                        isInvalid={!!errors.nombreEmpresa}
+                        className="border-2"
+                      />
+                      <Form.Control.Feedback type="invalid">
+                        {errors.nombreEmpresa}
+                      </Form.Control.Feedback>
+                    </FloatingLabel>
+
+                    <Row>
+                      <Col md={6} className="mb-3">
+                        <FloatingLabel controlId="nit" label="NIT*" className="mb-3">
+                          <Form.Control
+                            type="text"
+                            name="nit"
+                            placeholder="NIT"
+                            value={formData.nit}
+                            onChange={handleChange}
+                            isInvalid={!!errors.nit}
+                            className="border-2"
+                          />
+                          <Form.Control.Feedback type="invalid">
+                            {errors.nit}
+                          </Form.Control.Feedback>
+                        </FloatingLabel>
+                      </Col>
+                      <Col md={6} className="mb-3">
+                        <FloatingLabel controlId="telefono" label="Teléfono*" className="mb-3">
+                          <Form.Control
+                            type="tel"
+                            name="telefono"
+                            placeholder="Teléfono"
+                            value={formData.telefono}
+                            onChange={handleChange}
+                            isInvalid={!!errors.telefono}
+                            className="border-2"
+                          />
+                          <Form.Control.Feedback type="invalid">
+                            {errors.telefono}
+                          </Form.Control.Feedback>
+                        </FloatingLabel>
+                      </Col>
+                    </Row>
+
+                    <FloatingLabel controlId="direccion" label="Dirección física*" className="mb-3">
+                      <Form.Control
+                        type="text"
+                        name="direccion"
+                        placeholder="Dirección física"
+                        value={formData.direccion}
+                        onChange={handleChange}
+                        isInvalid={!!errors.direccion}
+                        className="border-2"
+                      />
+                      <Form.Control.Feedback type="invalid">
+                        {errors.direccion}
+                      </Form.Control.Feedback>
+                    </FloatingLabel>
+
+                    <FloatingLabel controlId="giroNegocio" label="Giro de negocio*" className="mb-3">
+                      <Form.Control
+                        type="text"
+                        name="giroNegocio"
+                        placeholder="Giro de negocio"
+                        value={formData.giroNegocio}
+                        onChange={handleChange}
+                        isInvalid={!!errors.giroNegocio}
+                        className="border-2"
+                      />
+                      <Form.Control.Feedback type="invalid">
+                        {errors.giroNegocio}
+                      </Form.Control.Feedback>
+                    </FloatingLabel>
+                  </div>
+
+                  {/* Sección de credenciales */}
+                  <div className="mb-4">
+                    <h5 className="mb-3 text-warning">
+                      <FaLock className="me-2" />
+                      Credenciales de Acceso
+                    </h5>
+
+                    <FloatingLabel controlId="email" label="Correo electrónico*" className="mb-3">
+                      <Form.Control
+                        type="email"
+                        name="email"
+                        placeholder="Correo electrónico"
+                        value={formData.email}
+                        onChange={handleChange}
+                        isInvalid={!!errors.email}
+                        className="border-2"
+                      />
+                      <Form.Control.Feedback type="invalid">
+                        {errors.email}
+                      </Form.Control.Feedback>
+                    </FloatingLabel>
+
+                    <Row>
+                      <Col md={6} className="mb-3">
+                        <FloatingLabel controlId="password" label="Contraseña*" className="mb-3">
+                          <Form.Control
+                            type="password"
+                            name="password"
+                            placeholder="Contraseña"
+                            value={formData.password}
+                            onChange={handleChange}
+                            isInvalid={!!errors.password}
+                            className="border-2"
+                          />
+                          <Form.Text className="text-muted small">
+                            Mínimo 8 caracteres con 1 mayúscula, 1 minúscula y 1 número
+                          </Form.Text>
+                          <Form.Control.Feedback type="invalid">
+                            {errors.password}
+                          </Form.Control.Feedback>
+                        </FloatingLabel>
+                      </Col>
+                      <Col md={6} className="mb-3">
+                        <FloatingLabel controlId="confirmPassword" label="Confirmar Contraseña*" className="mb-3">
+                          <Form.Control
+                            type="password"
+                            name="confirmPassword"
+                            placeholder="Confirmar Contraseña"
+                            value={formData.confirmPassword}
+                            onChange={handleChange}
+                            isInvalid={!!errors.confirmPassword}
+                            className="border-2"
+                          />
+                          <Form.Control.Feedback type="invalid">
+                            {errors.confirmPassword}
+                          </Form.Control.Feedback>
+                        </FloatingLabel>
+                      </Col>
+                    </Row>
+                  </div>
+
+                  <div className="d-grid mb-3">
+                    <Button variant="warning" type="submit" size="lg" className="py-2 fw-bold">
+                      Registrar Empresa
+                    </Button>
+                  </div>
+
+                  <div className="text-center mt-3">
+                    <p className="text-muted">
+                      ¿Ya tienes cuenta?{' '}
+                      <Link to="/logineps" className="text-warning fw-semibold text-decoration-none">
+                        Inicia sesión aquí
+                      </Link>
+                    </p>
+                  </div>
+                </Form>
+              </Card.Body>
+            </Card>
+          </Col>
+        </Row>
+      </Container>
+
+      <footer className="bg-dark text-white text-center py-3 mt-auto">
+        <Container>
+          <p className="mb-0">© {new Date().getFullYear()} TechTrabajo - Todos los derechos reservados</p>
+        </Container>
+      </footer>
+    </div>
   );
 };
 
