@@ -8,7 +8,8 @@ import Inicio from './pages/inicio/inicio';
 import Usr from './pages/usuario/usr';
 import RegisterUsuario from './pages/usuario/registerusr';  
 import RegistrarEmpresa from './pages/empresa/registereps'; 
-import Eps from './pages/empresa/eps'; // Asegúrate de importar la página de empresa
+import Eps from './pages/empresa/eps'; 
+import Adm from './pages/admin/adm'; // Asegúrate de importar el componente Adm si lo necesitas
 
 function App() {
   const [rol, setRol] = useState('guest');
@@ -17,7 +18,8 @@ function App() {
   // Rutas donde la NavBar debe estar oculta
   const hideNavbarPaths = [
     '/empresa/eps',
-    '/usuario/usr'  // Ruta de la página de usuario
+    '/usuario/usr',  // Ruta de la página de usuario
+    '/admin/adm' // Ruta de la página de administrador
   ];
 
   const showNavbar = !hideNavbarPaths.includes(location.pathname);
@@ -36,6 +38,8 @@ function App() {
         <Route path="/usuario/registerusr" element={<RegisterUsuario />} />
         <Route path="/empresa/registereps" element={<RegistrarEmpresa />} />
         <Route path="/empresa/eps" element={<Eps />} />
+        <Route path="/admin/adm" element={<Adm />} />
+        
       </Routes>
     </div>
   );

@@ -12,7 +12,7 @@ const LoginAdmin = () => {
     e.preventDefault();
    
     if (email === 'a@gmail.com' && password === '123') {
-      navigate('/admin/dashboard'); // Redirige al dashboard de admin
+      navigate('/admin/adm'); // Redirige al dashboard de admin
     } else {
       setError('Credenciales incorrectas');
     }

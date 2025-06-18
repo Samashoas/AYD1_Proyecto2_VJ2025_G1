@@ -1,10 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Container, Card, Row, Col, Spinner, Badge, Button, Form, InputGroup, Modal, Alert, Tab, Tabs, Table, Navbar, Nav } from 'react-bootstrap';
-import { FaSearch, FaMapMarkerAlt, FaMoneyBillWave, FaClock, FaStar, FaFilter, FaFileUpload, FaEye, FaTrash, FaBuilding, FaGraduationCap, FaLanguage, FaBirthdayCake, FaCalendarAlt, FaSignOutAlt, FaUser } from 'react-icons/fa';
-import { useNavigate } from 'react-router-dom';
+import { Container, Card, Row, Col, Spinner, Badge, Button, Form, InputGroup, Modal, Alert, Tab, Tabs, Table } from 'react-bootstrap';
+import { FaSearch, FaMapMarkerAlt, FaMoneyBillWave, FaClock, FaStar, FaFilter, FaFileUpload, FaEye, FaTrash, FaBuilding, FaGraduationCap, FaLanguage, FaBirthdayCake, FaCalendarAlt } from 'react-icons/fa';
 
 const Usr = () => {
-  const navigate = useNavigate();
   const [trabajos, setTrabajos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
@@ -314,12 +312,6 @@ const Usr = () => {
     setAplicacionAEliminar(null);
   };
 
-  // Manejar cierre de sesión
-  const handleCerrarSesion = () => {
-    // Aquí puedes agregar lógica adicional como limpiar localStorage, etc.
-    navigate('/loginusr');
-  };
-
   // Buscar por área
   const buscarPorArea = () => {
     if (filtroArea && filtroArea !== 'Todas las áreas') {
@@ -329,35 +321,7 @@ const Usr = () => {
   };
 
   return (
-    <>
-      {/* Navbar con botón de cerrar sesión */}
-      <Navbar bg="white" expand="lg" className="shadow-sm border-bottom">
-        <Container>
-          <Navbar.Brand className="fw-bold text-primary">
-            Portal de Empleos GT
-          </Navbar.Brand>
-          <Navbar.Toggle />
-          <Navbar.Collapse className="justify-content-end">
-            <Nav>
-              <Nav.Link className="d-flex align-items-center text-muted">
-                <FaUser className="me-2" />
-                Usuario
-              </Nav.Link>
-              <Button 
-                variant="outline-danger" 
-                size="sm" 
-                onClick={handleCerrarSesion}
-                className="ms-2"
-              >
-                <FaSignOutAlt className="me-2" />
-                Cerrar Sesión
-              </Button>
-            </Nav>
-          </Navbar.Collapse>
-        </Container>
-      </Navbar>
-
-      <Container className="my-4">
+    <Container className="my-4">
       <Tabs activeKey={activeTab} onSelect={(k) => setActiveTab(k)} className="mb-4">
         {/* TAB: BUSCAR EMPLEOS */}
         <Tab eventKey="buscar" title="Buscar Empleos">
@@ -779,8 +743,8 @@ const Usr = () => {
         }
       `}</style>
     </Container>
-    </>
   );
 };
 
+// npm install icons
 export default Usr;
