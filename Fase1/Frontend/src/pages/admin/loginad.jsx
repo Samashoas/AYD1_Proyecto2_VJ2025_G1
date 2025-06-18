@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Form, Button, Alert } from 'react-bootstrap';
+import { Lock, Envelope } from 'react-bootstrap-icons';
 
 const LoginAdmin = () => {
   const [email, setEmail] = useState('');
@@ -8,43 +9,77 @@ const LoginAdmin = () => {
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
+  // Credenciales predeterminadas (deberían estar en variables de entorno en producción)
+  const ADMIN_CREDENTIALS = {
+    email: 'admin@ayd1.com',
+    password: 'Admin123!' // Contraseña diferente a la del archivo
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
    
-    if (email === 'a@gmail.com' && password === '123') {
-      navigate('/admin/adm'); // Redirige al dashboard de admin
+    if (email === ADMIN_CREDENTIALS.email && password === ADMIN_CREDENTIALS.password) {
+      navigate('/admin/second-auth'); // Redirige a segunda autenticación
     } else {
       setError('Credenciales incorrectas');
+      setTimeout(() => setError(''), 3000);
     }
   };
 
   return (
     <div className="container mt-5">
-      <h2 className="text-center mb-4">Login Administrador</h2>
-      {error && <Alert variant="danger">{error}</Alert>}
-      <Form onSubmit={handleSubmit} className="col-md-6 mx-auto">
-        <Form.Group className="mb-3">
-          <Form.Label>Email</Form.Label>
-          <Form.Control
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="admin@example.com"
-          />
-        </Form.Group>
-        <Form.Group className="mb-3">
-          <Form.Label>Contraseña</Form.Label>
-          <Form.Control
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="********"
-          />
-        </Form.Group>
-        <Button variant="primary" type="submit" className="w-100">
-          Ingresar
-        </Button>
-      </Form>
+      <div className="row justify-content-center">
+        <div className="col-md-6 col-lg-4">
+          <div className="card shadow">
+            <div className="card-body p-4">
+              <h2 className="text-center mb-4">
+                <Lock size={28} className="me-2" />
+                Admin Login
+              </h2>
+              
+              {error && <Alert variant="danger" className="text-center">{error}</Alert>}
+              
+              <Form onSubmit={handleSubmit}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Email</Form.Label>
+                  <div className="input-group">
+                    <span className="input-group-text">
+                      <Envelope />
+                    </span>
+                    <Form.Control
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="admin@ayd1.com"
+                      required
+                    />
+                  </div>
+                </Form.Group>
+                
+                <Form.Group className="mb-4">
+                  <Form.Label>Contraseña</Form.Label>
+                  <div className="input-group">
+                    <span className="input-group-text">
+                      <Lock />
+                    </span>
+                    <Form.Control
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="********"
+                      required
+                    />
+                  </div>
+                </Form.Group>
+                
+                <Button variant="primary" type="submit" className="w-100">
+                  Continuar
+                </Button>
+              </Form>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

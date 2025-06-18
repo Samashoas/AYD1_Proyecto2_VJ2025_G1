@@ -9,7 +9,8 @@ import Usr from './pages/usuario/usr';
 import RegisterUsuario from './pages/usuario/registerusr';  
 import RegistrarEmpresa from './pages/empresa/registereps'; 
 import Eps from './pages/empresa/eps'; 
-import Adm from './pages/admin/adm'; // Asegúrate de importar el componente Adm si lo necesitas
+import Adm from './pages/admin/adm'; 
+import authen from './pages/admin/hash';
 
 function App() {
   const [rol, setRol] = useState('guest');
@@ -19,7 +20,9 @@ function App() {
   const hideNavbarPaths = [
     '/empresa/eps',
     '/usuario/usr',  // Ruta de la página de usuario
-    '/admin/adm' // Ruta de la página de administrador
+    '/admin/adm', // Ruta de la página de administrador
+
+
   ];
 
   const showNavbar = !hideNavbarPaths.includes(location.pathname);
@@ -39,6 +42,7 @@ function App() {
         <Route path="/empresa/registereps" element={<RegistrarEmpresa />} />
         <Route path="/empresa/eps" element={<Eps />} />
         <Route path="/admin/adm" element={<Adm />} />
+        <Route path="/admin/hash" element={<authen />} />
         
       </Routes>
     </div>
