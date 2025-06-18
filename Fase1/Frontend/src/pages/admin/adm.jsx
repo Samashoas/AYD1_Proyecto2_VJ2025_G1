@@ -355,7 +355,7 @@ alert('Usuario dado de baja');
 };
 
 const handleLogout = () => {
-navigate('/loginadmin');
+navigate('/loginad');
 };
 
 return (
