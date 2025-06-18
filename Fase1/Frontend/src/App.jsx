@@ -10,7 +10,7 @@ import RegisterUsuario from './pages/usuario/registerusr';
 import RegistrarEmpresa from './pages/empresa/registereps'; 
 import Eps from './pages/empresa/eps'; 
 import Adm from './pages/admin/adm'; 
-import authen from './pages/admin/hash';
+import Haxd from './pages/admin/hash';
 
 function App() {
   const [rol, setRol] = useState('guest');
@@ -42,7 +42,7 @@ function App() {
         <Route path="/empresa/registereps" element={<RegistrarEmpresa />} />
         <Route path="/empresa/eps" element={<Eps />} />
         <Route path="/admin/adm" element={<Adm />} />
-        <Route path="/admin/hash" element={<authen />} />
+        <Route path="/admin/hash" element={<Haxd />} />
         
       </Routes>
     </div>

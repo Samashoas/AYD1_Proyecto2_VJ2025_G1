@@ -11,15 +11,15 @@ const LoginAdmin = () => {
 
   // Credenciales predeterminadas (deberían estar en variables de entorno en producción)
   const ADMIN_CREDENTIALS = {
-    email: 'admin@ayd1.com',
-    password: 'Admin123!' // Contraseña diferente a la del archivo
+    email: 'a@gmail.com',
+    password: '123' // Contraseña diferente a la del archivo
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
    
     if (email === ADMIN_CREDENTIALS.email && password === ADMIN_CREDENTIALS.password) {
-      navigate('/admin/second-auth'); // Redirige a segunda autenticación
+      navigate('/admin/hash'); // Redirige a segunda autenticación
     } else {
       setError('Credenciales incorrectas');
       setTimeout(() => setError(''), 3000);
@@ -83,5 +83,5 @@ const LoginAdmin = () => {
     </div>
   );
 };
-
+// npm install crypto-js react-bootstrap react-bootstrap-icons
 export default LoginAdmin;

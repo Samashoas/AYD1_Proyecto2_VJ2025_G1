@@ -11,7 +11,7 @@ const [error, setError] = useState('');
 const navigate = useNavigate();
 
 // Contraseña encriptada esperada (SHA-256 de "Ayd1SecurePass!")
-const EXPECTED_HASH = 'd7a9b8e3e4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1';
+const EXPECTED_HASH = 'a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3';
 
 const handleFileChange = (e) => {
 setFile(e.target.files[0]);
@@ -38,7 +38,7 @@ try {
     const hash = CryptoJS.SHA256(fileContent.trim()).toString();
     
     if (hash === EXPECTED_HASH) {
-    navigate('/admin/dashboard'); // Redirige al dashboard principal
+    navigate('/admin/adm'); // Redirige al dashboard principal
     } else {
     setError('Contraseña en el archivo incorrecta');
     }
