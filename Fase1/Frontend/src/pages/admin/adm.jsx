@@ -447,4 +447,5 @@ const AdminDashboard = () => {
 };
 
 // npm install recharts
+// se supone que aqui se debe de cargar el archivo de la contraseña hasheada 
 export default AdminDashboard;
