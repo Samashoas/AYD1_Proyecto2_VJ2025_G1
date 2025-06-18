@@ -604,6 +604,150 @@ def aprobar_empresa(current_user, empresa_id):
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
+# Endpoint para obtener las empresas aceptadas
+@app.route('/api/admin/empresas/aceptadas', methods=['GET'])
+@admin_required
+def obtener_empresas_aceptadas(current_user):
+    try:
+        query = """ SELECT id, nombre, nit, correo, direccion, tipo_negocio FROM vw_accepted_companies ORDER BY nombre ASC"""
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute(query)
+            empresas = cursor.fetchall()
+            # Obtener teléfonos de las empresas porque no está en la vista
+            empresas_list = []
+            for empresa in empresas:
+                # Obtener teléfono de la tabla EMPRESA
+                cursor.execute("SELECT telefono FROM EMPRESA WHERE id = %s", (empresa[0],))
+                telefono_result = cursor.fetchone()
+                telefono = telefono_result[0] if telefono_result else "No disponible"
+                empresas_list.append({
+                    "id": empresa[0],
+                    "nombre": empresa[1],
+                    "nit": empresa[2],
+                    "correo": empresa[3],
+                    "direccion": empresa[4],
+                    "giro_negocio": empresa[5],
+                    "telefono": telefono
+                })
+            
+            return jsonify({
+                "message": "Empresas aceptadas obtenidas exitosamente",
+                "total": len(empresas_list),
+                "empresas": empresas_list
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Endpoint para dar de baja una empresa (usando stored procedure existente)
+@app.route('/api/admin/empresas/<int:empresa_id>/dar-baja', methods=['PUT'])
+@admin_required
+def dar_baja_empresa(current_user, empresa_id):
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Llamar al stored procedure para dar de baja
+            cursor.callproc('sp_delete_company', [empresa_id])
+            conn.commit()
+            
+            return jsonify({
+                "message": "Empresa dada de baja exitosamente",
+                "empresa_id": empresa_id,
+                "estado": "inactiva"
+            }), 200
+            
+        except Exception as e:
+            conn.rollback()
+            error_msg = str(e)
+            
+            if 'La empresa no existe' in error_msg:
+                return jsonify({'error': 'La empresa especificada no existe'}), 404
+            else:
+                return jsonify({'error': f'Error al dar de baja: {str(e)}'}), 400
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Endpoint para obtener todos los usuarios activos
+@app.route('/api/admin/usuarios', methods=['GET'])
+@admin_required
+def obtener_usuarios(current_user):
+    try:
+        # Consulta SQL para obtener la info de los usuarios, cambiar con el sp cuando esté
+        query = """SELECT nombre, apellido, cui, genero, direccion, estado FROM USUARIOS"""
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute(query)
+            usuarios = cursor.fetchall()
+            usuarios_list = []
+            for usuario in usuarios:
+                usuarios_list.append({
+                    "nombre": usuario[0],
+                    "apellido": usuario[1],
+                    "cui": usuario[2],
+                    "genero": usuario[3],
+                    "direccion": usuario[4],
+                    "estado": "activo" if usuario[5] else "inactivo"
+                })
+            
+            return jsonify({
+                "total": len(usuarios_list),
+                "usuarios": usuarios_list
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Endpoint para dar de baja un usuario
+@app.route('/api/admin/usuarios/<int:usuario_id>/dar-baja', methods=['PUT'])
+@admin_required
+def dar_baja_usuario(current_user, usuario_id):
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute("SELECT COUNT(*) FROM USUARIOS WHERE id = %s", (usuario_id,))
+            exists = cursor.fetchone()[0]
+            if exists == 0:
+                return jsonify({'error': 'El usuario especificado no existe'}), 404
+            
+            cursor.execute("UPDATE USUARIOS SET estado = FALSE WHERE id = %s", (usuario_id,))
+            conn.commit()
+            return jsonify({
+                "message": "Usuario dado de baja exitosamente",
+                "usuario_id": usuario_id,
+                "estado": "inactivo"
+            }), 200
+            
+        except Exception as e:
+            conn.rollback()
+            return jsonify({'error': f'Error al dar de baja: {str(e)}'}), 400
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
 # ---------- Endpoints extras ----------
 @app.route('/api/state', methods=['GET'])
