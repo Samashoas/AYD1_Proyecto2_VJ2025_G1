@@ -1,5 +1,6 @@
 from functools import wraps
 import hashlib
+import base64
 import secrets
 from flask import Flask, request, jsonify, Response
 from flask_cors import CORS
@@ -1180,6 +1181,368 @@ def buscar_empleos_por_area_id(usuario_data, area_id):
                 "total_resultados": len(empleos_list),
                 "empleos": empleos_list
             }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Endpoint para obtener detalles completos de una oferta de empleo
+@app.route('/api/usuario/empleo/<int:empleo_id>/detalle', methods=['GET'])
+@usuario_required
+def obtener_detalle_empleo_completo(usuario_data, empleo_id):
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("SELECT COUNT(*) FROM EMPLEO e JOIN EMPRESA emp ON e.id_Empresa = emp.id WHERE e.id = %s AND emp.estado = TRUE AND emp.aceptado = TRUE", (empleo_id,))
+            if cursor.fetchone()[0] == 0:
+                return jsonify({"error": "Oferta de trabajo no encontrada o no disponible"}), 404
+            
+            # Obtener información completa del empleo
+            query = """
+                SELECT 
+                    e.id,
+                    e.nombre_puesto,
+                    emp.nombre as nombre_empresa,
+                    emp.direccion as ubicacion_empresa,
+                    e.sueldo,
+                    tc.contrato as tipo_contrato,
+                    jl.jornada as jornada_laboral,
+                    mt.modalidad as modalidad_trabajo,
+                    at.area_trabajo,
+                    e.descripccion as descripcion_extendida
+                FROM EMPLEO e
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                JOIN TIPO_CONTRATO tc ON e.id_TipoContrato = tc.id
+                JOIN JORNADA_LABORAL jl ON e.id_JornadaLaboral = jl.id
+                JOIN MODALIDAD_TRABAJO mt ON e.id_ModalidadTrabajo = mt.id
+                JOIN AREA_TRABAJO at ON e.id_AreaTrabajo = at.id
+                WHERE e.id = %s
+            """
+            
+            cursor.execute(query, (empleo_id,))
+            empleo = cursor.fetchone()
+            if not empleo:
+                return jsonify({"error": "Empleo no encontrado"}), 404
+            
+            # Obtener requerimientos del empleo
+            cursor.execute("""
+                SELECT r.id, r.requerimiento 
+                FROM REQUERIMIENTOS r
+                JOIN EMPLEO_REQUERIMINETO er ON r.id = er.id_requerimiento
+                WHERE er.id_empleo = %s
+                ORDER BY r.requerimiento ASC
+            """, (empleo_id,))
+            
+            requerimientos = [{'id': req[0], 'descripcion': req[1]} for req in cursor.fetchall()]
+            cursor.execute("SELECT COUNT(*) FROM APLICACION_EMPLEO ae JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id WHERE er.id_empleo = %s AND ae.id_aplicante = %s", (empleo_id, usuario_data['user_id']))
+            ya_aplico = cursor.fetchone()[0] > 0
+            
+            # Estructurar la respuesta
+            empleo_detalle = {
+                "id": empleo[0],
+                "nombre_puesto": empleo[1],
+                "empresa": {
+                    "nombre": empleo[2],
+                    "ubicacion": empleo[3]
+                },
+                "oferta": {
+                    "sueldo_mensual": float(empleo[4]),
+                    "tipo_contrato": empleo[5],
+                    "jornada_laboral": empleo[6],
+                    "modalidad_trabajo": empleo[7],
+                    "area_trabajo": empleo[8],
+                    "descripcion_extendida": empleo[9]
+                },
+                "requerimientos_empresa": requerimientos,
+                "aplicacion": {
+                    "ya_aplico": ya_aplico,
+                    "puede_aplicar": not ya_aplico
+                }
+            }
+            
+            return jsonify({
+                "message": "Detalles del empleo obtenidos exitosamente",
+                "empleo": empleo_detalle
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Endpoint para aplicar a un empleo (subir CV en base64)
+@app.route('/api/usuario/empleo/<int:empleo_id>/aplicar', methods=['POST'])
+@usuario_required
+def aplicar_a_empleo(usuario_data, empleo_id):
+    try:
+        if not request.is_json:
+            return jsonify({"error": "Se requiere JSON con el CV en base64"}), 400
+        data = request.get_json()
+        if not data or 'cv_base64' not in data:
+            return jsonify({"error": "Se requiere el campo 'cv_base64' con el PDF codificado"}), 400
+        
+        cv_base64 = data['cv_base64'].strip()
+        if not cv_base64:
+            return jsonify({"error": "El CV no puede estar vacío"}), 400
+        try:
+            # Decodificar el CV de base64
+            cv_bytes = base64.b64decode(cv_base64)
+            
+            # Validar que sea un PDF (los PDFs empiezan con %PDF)
+            if not cv_bytes.startswith(b'%PDF'):
+                return jsonify({"error": "El archivo debe ser un PDF válido"}), 400
+                
+        except Exception:
+            return jsonify({"error": "El CV debe estar codificado en base64 válido"}), 400
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que el empleo existe y está disponible
+            cursor.execute("SELECT e.id, e.nombre_puesto, emp.nombre as nombre_empresa FROM EMPLEO e JOIN EMPRESA emp ON e.id_Empresa = emp.id WHERE e.id = %s AND emp.estado = TRUE AND emp.aceptado = TRUE", (empleo_id,))
+            
+            empleo_info = cursor.fetchone()
+            if not empleo_info:
+                return jsonify({"error": "Oferta de trabajo no encontrada o no disponible"}), 404
+    
+            # Verificar si el usuario ya ha aplicado a este empleo
+            cursor.execute("""
+                SELECT COUNT(*) FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                WHERE er.id_empleo = %s AND ae.id_aplicante = %s
+            """, (empleo_id, usuario_data['user_id']))
+            
+            if cursor.fetchone()[0] > 0:
+                return jsonify({"error": "Ya has aplicado a esta oferta de trabajo"}), 400
+            
+            # Verificar que el usuario existe y está activo
+            cursor.execute("""
+                SELECT u.nombre, u.apellido FROM USUARIOS u
+                WHERE u.id = %s AND u.estado = TRUE
+            """, (usuario_data['user_id'],))
+            
+            usuario_info = cursor.fetchone()
+            if not usuario_info:
+                return jsonify({"error": "Usuario no encontrado o inactivo"}), 403
+            
+            # Obtener el ID del requerimiento de empleo
+            cursor.execute("""
+                SELECT er.id FROM EMPLEO_REQUERIMINETO er
+                WHERE er.id_empleo = %s
+            """, (empleo_id,))
+            
+            empleo_req_result = cursor.fetchone()
+            if not empleo_req_result:
+                return jsonify({"error": "No se encontraron requerimientos para este empleo"}), 400
+            empleo_req_id = empleo_req_result[0]
+            
+            insert_aplicacion = """
+                INSERT INTO APLICACION_EMPLEO (
+                    id_aplicante, 
+                    id_puesto, 
+                    cv_aplicante, 
+                    FechaAplicacion,
+                    EstadoCV,
+                    EstadoAplicacion
+                ) VALUES (%s, %s, %s, NOW(), 'no visto', 'en proceso')
+            """
+            
+            cursor.execute(insert_aplicacion, (
+                usuario_data['user_id'],
+                empleo_req_id,  # ID de EMPLEO_REQUERIMINETO
+                cv_base64
+            ))
+            
+            aplicacion_id = cursor.lastrowid
+            conn.commit()
+            
+            return jsonify({
+                "message": "¡Aplicación enviada exitosamente!",
+                "aplicacion": {
+                    "id": aplicacion_id,
+                    "empleo": {
+                        "id": empleo_info[0],
+                        "nombre_puesto": empleo_info[1],
+                        "empresa": empleo_info[2]
+                    },
+                    "aplicante": f"{usuario_info[0]} {usuario_info[1]}",
+                    "fecha_aplicacion": datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                    "estado_cv": "no visto",
+                    "estado_aplicacion": "en proceso"
+                }
+            }), 201
+            
+        except Exception as e:
+            conn.rollback()
+            return jsonify({'error': f'Error al enviar aplicación: {str(e)}'}), 400
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Endpoint auxiliar para convertir PDF a base64
+@app.route('/api/utils/pdf-to-base64', methods=['POST'])
+def pdf_to_base64():
+    try:
+        if 'file' not in request.files:
+            return jsonify({"error": "No se encontró archivo"}), 400
+        file = request.files['file']
+        if file.filename == '':
+            return jsonify({"error": "No se seleccionó archivo"}), 400
+        if not file.filename.lower().endswith('.pdf'):
+            return jsonify({"error": "Solo se permiten archivos PDF"}), 400
+        
+        file_content = file.read()
+        
+        # Validar que sea PDF
+        if not file_content.startswith(b'%PDF'):
+            return jsonify({"error": "El archivo no es un PDF válido"}), 400
+        
+        base64_content = base64.b64encode(file_content).decode('utf-8')
+        
+        return jsonify({
+            "message": "PDF convertido a base64 exitosamente",
+            "filename": file.filename,
+            "size_bytes": len(file_content),
+            "cv_base64": base64_content
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Error al procesar archivo: {str(e)}'}), 500
+
+# Endpoint para obtener las aplicaciones del usuario
+@app.route('/api/usuario/mis-aplicaciones', methods=['GET'])
+@usuario_required
+def obtener_mis_aplicaciones(usuario_data):
+    try:
+        user_id = usuario_data['user_id']
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Query para obtener todas las aplicaciones del usuario con información completa
+            query = """
+                SELECT 
+                    ae.id as aplicacion_id,
+                    e.nombre_puesto,
+                    emp.nombre as nombre_empresa,
+                    emp.direccion as direccion_empresa,
+                    ae.FechaAplicacion,
+                    ae.EstadoCV,
+                    ae.EstadoAplicacion
+                FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                WHERE ae.id_aplicante = %s AND ae.EstadoAplicacion != 'cancelado'
+                ORDER BY ae.FechaAplicacion DESC
+            """
+            
+            cursor.execute(query, (user_id,))
+            aplicaciones = cursor.fetchall()
+            
+            aplicaciones_list = []
+            for aplicacion in aplicaciones:
+                # Formatear la fecha
+                fecha_aplicacion = aplicacion[4]
+                if isinstance(fecha_aplicacion, datetime):
+                    fecha_str = fecha_aplicacion.strftime('%Y-%m-%d %H:%M:%S')
+                else:
+                    fecha_str = str(fecha_aplicacion)
+                
+                aplicaciones_list.append({
+                    "aplicacion_id": aplicacion[0],
+                    "nombre_puesto": aplicacion[1],
+                    "empresa": {
+                        "nombre": aplicacion[2],
+                        "direccion": aplicacion[3]
+                    },
+                    "aplicacion": {
+                        "fecha_aplicacion": fecha_str,
+                        "estado_cv": aplicacion[5],
+                        "estado_aplicacion": aplicacion[6]
+                    }
+                })
+            
+            return jsonify({
+                "message": "Aplicaciones obtenidas exitosamente",
+                "aplicaciones": aplicaciones_list
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Endpoint para eliminar/cancelar una aplicación del usuario
+@app.route('/api/usuario/aplicacion/<int:aplicacion_id>/cancelar', methods=['DELETE'])
+@usuario_required
+def cancelar_aplicacion(usuario_data, aplicacion_id):
+    try:
+        user_id = usuario_data['user_id']
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que la aplicación existe y pertenece al usuario
+            cursor.execute("""
+                SELECT ae.id, e.nombre_puesto, emp.nombre as nombre_empresa, ae.EstadoAplicacion
+                FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                WHERE ae.id = %s AND ae.id_aplicante = %s
+            """, (aplicacion_id, user_id))
+            
+            aplicacion_info = cursor.fetchone()
+            if not aplicacion_info:
+                return jsonify({"error": "Aplicación no encontrada o no autorizada"}), 404
+            
+            estado_actual = aplicacion_info[3]
+            if estado_actual in ['cancelado', 'Finalizado']:
+                return jsonify({
+                    "error": f"No se puede cancelar una aplicación que ya está en estado '{estado_actual}'"
+                }), 400
+            
+            # Actualizar el estado de la aplicación a "cancelado"
+            cursor.execute("""
+                UPDATE APLICACION_EMPLEO 
+                SET EstadoAplicacion = 'cancelado'
+                WHERE id = %s AND id_aplicante = %s
+            """, (aplicacion_id, user_id))
+            
+            # Verificar que se actualizó correctamente
+            if cursor.rowcount == 0:
+                return jsonify({"error": "No se pudo cancelar la aplicación"}), 500
+            
+            conn.commit()
+            
+            return jsonify({
+                "message": "Aplicación cancelada exitosamente",
+                "aplicacion_cancelada": {
+                    "id": aplicacion_info[0],
+                    "nombre_puesto": aplicacion_info[1],
+                    "nombre_empresa": aplicacion_info[2],
+                    "estado_actual": "cancelado"
+                }
+            }), 200
+            
+        except Exception as e:
+            conn.rollback()
+            return jsonify({'error': f'Error al cancelar aplicación: {str(e)}'}), 400
             
         finally:
             cursor.close()
