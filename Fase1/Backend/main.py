@@ -1421,6 +1421,136 @@ def pdf_to_base64():
     except Exception as e:
         return jsonify({'error': f'Error al procesar archivo: {str(e)}'}), 500
 
+# Endpoint para obtener las aplicaciones del usuario
+@app.route('/api/usuario/mis-aplicaciones', methods=['GET'])
+@usuario_required
+def obtener_mis_aplicaciones(usuario_data):
+    try:
+        user_id = usuario_data['user_id']
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Query para obtener todas las aplicaciones del usuario con información completa
+            query = """
+                SELECT 
+                    ae.id as aplicacion_id,
+                    e.nombre_puesto,
+                    emp.nombre as nombre_empresa,
+                    emp.direccion as direccion_empresa,
+                    ae.FechaAplicacion,
+                    ae.EstadoCV,
+                    ae.EstadoAplicacion
+                FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                WHERE ae.id_aplicante = %s AND ae.EstadoAplicacion != 'cancelado'
+                ORDER BY ae.FechaAplicacion DESC
+            """
+            
+            cursor.execute(query, (user_id,))
+            aplicaciones = cursor.fetchall()
+            
+            aplicaciones_list = []
+            for aplicacion in aplicaciones:
+                # Formatear la fecha
+                fecha_aplicacion = aplicacion[4]
+                if isinstance(fecha_aplicacion, datetime):
+                    fecha_str = fecha_aplicacion.strftime('%Y-%m-%d %H:%M:%S')
+                else:
+                    fecha_str = str(fecha_aplicacion)
+                
+                aplicaciones_list.append({
+                    "aplicacion_id": aplicacion[0],
+                    "nombre_puesto": aplicacion[1],
+                    "empresa": {
+                        "nombre": aplicacion[2],
+                        "direccion": aplicacion[3]
+                    },
+                    "aplicacion": {
+                        "fecha_aplicacion": fecha_str,
+                        "estado_cv": aplicacion[5],
+                        "estado_aplicacion": aplicacion[6]
+                    }
+                })
+            
+            return jsonify({
+                "message": "Aplicaciones obtenidas exitosamente",
+                "aplicaciones": aplicaciones_list
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Endpoint para eliminar/cancelar una aplicación del usuario
+@app.route('/api/usuario/aplicacion/<int:aplicacion_id>/cancelar', methods=['DELETE'])
+@usuario_required
+def cancelar_aplicacion(usuario_data, aplicacion_id):
+    try:
+        user_id = usuario_data['user_id']
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que la aplicación existe y pertenece al usuario
+            cursor.execute("""
+                SELECT ae.id, e.nombre_puesto, emp.nombre as nombre_empresa, ae.EstadoAplicacion
+                FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                WHERE ae.id = %s AND ae.id_aplicante = %s
+            """, (aplicacion_id, user_id))
+            
+            aplicacion_info = cursor.fetchone()
+            if not aplicacion_info:
+                return jsonify({"error": "Aplicación no encontrada o no autorizada"}), 404
+            
+            estado_actual = aplicacion_info[3]
+            if estado_actual in ['cancelado', 'Finalizado']:
+                return jsonify({
+                    "error": f"No se puede cancelar una aplicación que ya está en estado '{estado_actual}'"
+                }), 400
+            
+            # Actualizar el estado de la aplicación a "cancelado"
+            cursor.execute("""
+                UPDATE APLICACION_EMPLEO 
+                SET EstadoAplicacion = 'cancelado'
+                WHERE id = %s AND id_aplicante = %s
+            """, (aplicacion_id, user_id))
+            
+            # Verificar que se actualizó correctamente
+            if cursor.rowcount == 0:
+                return jsonify({"error": "No se pudo cancelar la aplicación"}), 500
+            
+            conn.commit()
+            
+            return jsonify({
+                "message": "Aplicación cancelada exitosamente",
+                "aplicacion_cancelada": {
+                    "id": aplicacion_info[0],
+                    "nombre_puesto": aplicacion_info[1],
+                    "nombre_empresa": aplicacion_info[2],
+                    "estado_actual": "cancelado"
+                }
+            }), 200
+            
+        except Exception as e:
+            conn.rollback()
+            return jsonify({'error': f'Error al cancelar aplicación: {str(e)}'}), 400
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
 
 # ---------- Endpoints extras ----------
 @app.route('/api/state', methods=['GET'])
