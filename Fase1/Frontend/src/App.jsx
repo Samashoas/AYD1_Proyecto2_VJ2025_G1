@@ -1,0 +1,52 @@
+import React, { useState } from 'react';
+import { Routes, Route, useLocation } from 'react-router-dom';
+import NavBar from './components/NavBar';
+import LoginAdmin from './pages/admin/loginad';
+import LoginUsuario from './pages/usuario/loginusr';
+import LoginEmpresa from './pages/empresa/logineps';
+import Inicio from './pages/inicio/inicio';
+import Usr from './pages/usuario/usr';
+import RegisterUsuario from './pages/usuario/registerusr';  
+import RegistrarEmpresa from './pages/empresa/registereps'; 
+import Eps from './pages/empresa/eps'; 
+import Adm from './pages/admin/adm'; 
+import Haxd from './pages/admin/hash';
+
+function App() {
+  const [rol, setRol] = useState('guest');
+  const location = useLocation();
+
+  // Rutas donde la NavBar debe estar oculta
+  const hideNavbarPaths = [
+    '/empresa/eps',
+    '/usuario/usr',  // Ruta de la página de usuario
+    '/admin/adm', // Ruta de la página de administrador
+
+
+  ];
+
+  const showNavbar = !hideNavbarPaths.includes(location.pathname);
+
+  return (
+    <div className="app-container">
+      {/* NavBar solo visible cuando no esté en las rutas especificadas */}
+      {showNavbar && <NavBar rol={rol} setRol={setRol} />}
+      
+      <Routes>
+        <Route path="/loginad" element={<LoginAdmin setRol={setRol} />} />
+        <Route path="/loginusr" element={<LoginUsuario setRol={setRol} />} />
+        <Route path="/logineps" element={<LoginEmpresa setRol={setRol} />} />
+        <Route path="/" element={<Inicio />} />
+        <Route path="/usuario/usr" element={<Usr />} />
+        <Route path="/usuario/registerusr" element={<RegisterUsuario />} />
+        <Route path="/empresa/registereps" element={<RegistrarEmpresa />} />
+        <Route path="/empresa/eps" element={<Eps />} />
+        <Route path="/admin/adm" element={<Adm />} />
+        <Route path="/admin/hash" element={<Haxd />} />
+        
+      </Routes>
+    </div>
+  );
+}
+
+export default App;
