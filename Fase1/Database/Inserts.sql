@@ -16,3 +16,27 @@ INSERT INTO GIRO_NEGOCIO (tipo_negocio) VALUES
 ('Centro de Copiado'),
 ('Venta de Celulares'),
 ('Agencia de Viajes');
+
+INSERT INTO REQUERIMIENTOS (requerimiento) 
+VALUES 
+('Primaria completa'),
+('2 años en el área'),
+('Español e Inglés'),
+('22 a 40 años'),
+('Título universitario');
+
+INSERT INTO AREA_TRABAJO (area_trabajo)
+VALUES
+('IT'),
+('FINANZAS'),
+('RECURSOS HUMANOS'),
+('VENTAS'),
+('MARKETING'),
+('OPERACIONES'),
+('LOGÍSTICA'),
+('ATENCIÓN AL CLIENTE'),
+('DESARROLLO DE SOFTWARE'),
+('ADMINISTRACIÓN'),
+('COMPRAS'),
+('SISTEMAS'),
+('LEGAL');

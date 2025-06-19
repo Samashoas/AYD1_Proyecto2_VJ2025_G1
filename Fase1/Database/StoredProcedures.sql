@@ -92,4 +92,25 @@ BEGIN
 	END IF;
 END;
 //
+
+CREATE PROCEDURE sp_delete_user(
+	IN p_IdUsuario INT 
+)
+BEGIN
+	DECLARE v_exists INT;
+    
+    SELECT COUNT(*) INTO v_exists
+    FROM EMPRESA
+    WHERE id = p_IdUsuario;
+    
+    IF v_exists = 0 THEN
+		SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'El usuario no existe';
+	ELSE
+		UPDATE USUARIOS
+		SET estado = FALSE
+		WHERE id = p_IdUsuario = TRUE;
+	END IF;
+END;
+//
 DELIMITER ;
