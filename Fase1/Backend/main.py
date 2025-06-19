@@ -81,16 +81,22 @@ class MODALIDAD_TRABAJO(db.Model):
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     modalidad = db.Column(db.String(15), nullable=False)
 
+class AREA_TRABAJO(db.Model):
+    __tablename__ = 'AREA_TRABAJO'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    area = db.Column(db.String(30), nullable=False)
+
 class EMPLEO(db.Model):
     __tablename__ = 'EMPLEO'
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     nombre_puesto = db.Column(db.String(50), nullable=False)
-    sueldo = db.Column(db.Float, nullable=False)
-    descripcion = db.Column(db.Text, nullable=False)
+    sueldo = db.Column(db.DECIMAL(16,2), nullable=False) 
+    descripccion = db.Column(db.Text, nullable=False)
     id_TipoContrato = db.Column(db.Integer, db.ForeignKey('TIPO_CONTRATO.id'), nullable=False)
     id_JornadaLaboral = db.Column(db.Integer, db.ForeignKey('JORNADA_LABORAL.id'), nullable=False)
     id_ModalidadTrabajo = db.Column(db.Integer, db.ForeignKey('MODALIDAD_TRABAJO.id'), nullable=False)
     id_Empresa = db.Column(db.Integer, db.ForeignKey('EMPRESA.id'), nullable=False)
+    id_AreaTrabajo = db.Column(db.Integer, db.ForeignKey('AREA_TRABAJO.id'), nullable=False)
 
 class REQUERIMIENTOS(db.Model):
     __tablename__ = 'REQUERIMIENTOS'
@@ -100,8 +106,8 @@ class REQUERIMIENTOS(db.Model):
 class EMPLEO_REQUERIMINETO(db.Model):
     __tablename__ = 'EMPLEO_REQUERIMINETO'
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    id_Empleo = db.Column(db.Integer, db.ForeignKey('EMPLEO.id'), nullable=False)
-    id_Requerimiento = db.Column(db.Integer, db.ForeignKey('REQUERIMIENTOS.id'), nullable=False)
+    id_empleo = db.Column(db.Integer, db.ForeignKey('EMPLEO.id'), nullable=False)
+    id_requerimiento = db.Column(db.Integer, db.ForeignKey('REQUERIMIENTOS.id'), nullable=False)
 
 class APLICACION_EMPLEO(db.Model):
     __tablename__ = 'APLICACION_EMPLEO'
@@ -251,15 +257,18 @@ def login_usuario():
         if not usuario.estado:
             return jsonify({"error": "Usuario desactivado"}), 401
         
-        # Crear token JWT
-        token_data = {
-            'user_id': usuario.id,
-            'info_user_id': info_usuario.id,
-            'correo': info_usuario.correo,
-            'nombre_completo': f"{usuario.nombre} {usuario.apellido}"
-        }
-        
-        access_token = create_access_token(identity=token_data)
+        access_token = create_access_token(
+            identity='usuario',
+            expires_delta=timedelta(hours=8),
+            additional_claims={
+                'user_id': usuario.id,
+                'info_user_id': info_usuario.id,
+                'correo': info_usuario.correo,
+                'nombre_completo': f"{usuario.nombre} {usuario.apellido}",
+                'role': 'usuario',
+                'login_time': datetime.utcnow().isoformat()
+            }
+        )
         
         return jsonify({
             "message": "Login exitoso",
@@ -276,7 +285,7 @@ def login_usuario():
         
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
-
+    
 @app.route('/api/login/empresa', methods=['POST'])
 def login_empresa():
     try:
@@ -301,14 +310,17 @@ def login_empresa():
         if not empresa.aceptado:
             return jsonify({"error": "Empresa no aceptada"}), 401
         
-        # Crear token JWT
-        token_data = {
-            'empresa_id': empresa.id,
-            'correo': empresa.correo,
-            'nombre_empresa': empresa.nombre
-        }
-        
-        access_token = create_access_token(identity=token_data)
+        access_token = create_access_token(
+            identity='empresa',
+            expires_delta=timedelta(hours=8),
+            additional_claims={
+                'empresa_id': empresa.id,
+                'correo': empresa.correo,
+                'nombre_empresa': empresa.nombre,
+                'role': 'empresa',
+                'login_time': datetime.utcnow().isoformat()
+            }
+        )
         
         return jsonify({
             "message": "Login exitoso",
@@ -655,7 +667,6 @@ def dar_baja_empresa(current_user, empresa_id):
         cursor = conn.cursor()
         
         try:
-            # Llamar al stored procedure para dar de baja
             cursor.callproc('sp_delete_company', [empresa_id])
             conn.commit()
             
@@ -681,13 +692,12 @@ def dar_baja_empresa(current_user, empresa_id):
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
-# Endpoint para obtener todos los usuarios activos
+# Endpoint para obtener todos los usuarios activos (usando la nueva vista)
 @app.route('/api/admin/usuarios', methods=['GET'])
 @admin_required
 def obtener_usuarios(current_user):
     try:
-        # Consulta SQL para obtener la info de los usuarios, cambiar con el sp cuando esté
-        query = """SELECT nombre, apellido, cui, genero, direccion, estado FROM USUARIOS"""
+        query = """SELECT id, nombre, apellido, cui, genero, direccion, fecha_nacimiento, telefono, correo FROM vw_registered_users ORDER BY nombre ASC"""
         conn = db.engine.raw_connection()
         cursor = conn.cursor()
         
@@ -697,12 +707,16 @@ def obtener_usuarios(current_user):
             usuarios_list = []
             for usuario in usuarios:
                 usuarios_list.append({
-                    "nombre": usuario[0],
-                    "apellido": usuario[1],
-                    "cui": usuario[2],
-                    "genero": usuario[3],
-                    "direccion": usuario[4],
-                    "estado": "activo" if usuario[5] else "inactivo"
+                    "id": usuario[0],
+                    "nombre": usuario[1],
+                    "apellido": usuario[2],
+                    "cui": usuario[3],
+                    "genero": usuario[4],
+                    "direccion": usuario[5],
+                    "fecha_nacimiento": usuario[6].strftime('%Y-%m-%d') if usuario[6] else None,
+                    "telefono": usuario[7],
+                    "correo": usuario[8],
+                    "estado": "activo"
                 })
             
             return jsonify({
@@ -717,7 +731,7 @@ def obtener_usuarios(current_user):
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
-# Endpoint para dar de baja un usuario
+# Endpoint para dar de baja un usuario (usando el stored procedure corregido)
 @app.route('/api/admin/usuarios/<int:usuario_id>/dar-baja', methods=['PUT'])
 @admin_required
 def dar_baja_usuario(current_user, usuario_id):
@@ -725,12 +739,7 @@ def dar_baja_usuario(current_user, usuario_id):
         conn = db.engine.raw_connection()
         cursor = conn.cursor()
         try:
-            cursor.execute("SELECT COUNT(*) FROM USUARIOS WHERE id = %s", (usuario_id,))
-            exists = cursor.fetchone()[0]
-            if exists == 0:
-                return jsonify({'error': 'El usuario especificado no existe'}), 404
-            
-            cursor.execute("UPDATE USUARIOS SET estado = FALSE WHERE id = %s", (usuario_id,))
+            cursor.callproc('sp_delete_user', [usuario_id])
             conn.commit()
             return jsonify({
                 "message": "Usuario dado de baja exitosamente",
@@ -740,7 +749,11 @@ def dar_baja_usuario(current_user, usuario_id):
             
         except Exception as e:
             conn.rollback()
-            return jsonify({'error': f'Error al dar de baja: {str(e)}'}), 400
+            error_msg = str(e)
+            if 'El usuario no existe' in error_msg:
+                return jsonify({'error': 'El usuario especificado no existe'}), 404
+            else:
+                return jsonify({'error': f'Error al dar de baja: {str(e)}'}), 400
             
         finally:
             cursor.close()
@@ -748,6 +761,272 @@ def dar_baja_usuario(current_user, usuario_id):
             
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# ---------- Endpoints de empresa Parte 1 ----------
+# Decorator para verificar que sea una empresa autenticada
+def empresa_required(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        try:
+            from flask_jwt_extended import verify_jwt_in_request, get_jwt_identity, get_jwt
+            verify_jwt_in_request()
+            
+            current_user_identity = get_jwt_identity()
+            
+            # Verificar que el identity sea 'empresa'
+            if current_user_identity != 'empresa':
+                return jsonify({"error": "Acceso denegado. Se requiere autenticación de empresa."}), 403
+            
+            # Obtener los claims adicionales
+            claims = get_jwt()
+            
+            # Verificar que tenga empresa_id
+            if not claims.get('empresa_id'):
+                return jsonify({"error": "Token de empresa inválido."}), 403
+            
+            # Crear datos de la empresa
+            empresa_data = {
+                'identity': current_user_identity,
+                'empresa_id': claims.get('empresa_id'),
+                'correo': claims.get('correo'),
+                'nombre_empresa': claims.get('nombre_empresa'),
+                'role': claims.get('role')
+            }
+            
+            return f(empresa_data, *args, **kwargs)
+            
+        except Exception as e:
+            error_msg = str(e)
+            if 'Invalid payload string' in error_msg:
+                return jsonify({"error": "Token JWT corrupto. Vuelva a iniciar sesión."}), 401
+            elif 'utf-8' in error_msg:
+                return jsonify({"error": "Error de codificación en token. Vuelva a iniciar sesión."}), 401
+            elif 'decode' in error_msg:
+                return jsonify({"error": "Token inválido. Vuelva a iniciar sesión."}), 401
+            else:
+                return jsonify({"error": f"Token inválido: {str(e)}"}), 401
+    
+    return wrapper
+
+# Endpoint para obtener catálogos necesarios para publicar empleo
+@app.route('/api/empresa/catalogos', methods=['GET'])
+@empresa_required
+def obtener_catalogos(empresa_data):
+    """Obtener catálogos necesarios para el formulario de publicar empleo"""
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            catalogos = {}
+            
+            # Obtener tipos de contrato
+            cursor.execute("SELECT id, contrato FROM TIPO_CONTRATO")
+            catalogos['tipos_contrato'] = [{'id': row[0], 'nombre': row[1]} for row in cursor.fetchall()]
+            
+            # Obtener jornadas laborales
+            cursor.execute("SELECT id, jornada FROM JORNADA_LABORAL")
+            catalogos['jornadas_laborales'] = [{'id': row[0], 'nombre': row[1]} for row in cursor.fetchall()]
+            
+            # Obtener modalidades de trabajo
+            cursor.execute("SELECT id, modalidad FROM MODALIDAD_TRABAJO")
+            catalogos['modalidades_trabajo'] = [{'id': row[0], 'nombre': row[1]} for row in cursor.fetchall()]
+            
+            # Obtener áreas de trabajo
+            cursor.execute("SELECT id, area_trabajo FROM AREA_TRABAJO")
+            catalogos['areas_trabajo'] = [{'id': row[0], 'nombre': row[1]} for row in cursor.fetchall()]
+            
+            # Obtener requerimientos
+            cursor.execute("SELECT id, requerimiento FROM REQUERIMIENTOS")
+            catalogos['requerimientos'] = [{'id': row[0], 'nombre': row[1]} for row in cursor.fetchall()]
+            
+            return jsonify({
+                "message": "Catálogos obtenidos exitosamente",
+                "catalogos": catalogos
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Publicar un puesto de trabajo
+@app.route('/api/empresa/empleo/publicar', methods=['POST'])
+@empresa_required
+def publicar_empleo(empresa_data):
+    try:
+        data = request.get_json()
+        required_fields = ['nombre_puesto', 'sueldo', 'descripcion', 'id_tipo_contrato', 'id_jornada_laboral', 'id_modalidad_trabajo', 'id_area_trabajo', 'requerimientos']
+        if not data or not all(key in data for key in required_fields):
+            return jsonify({"error": "Todos los campos son requeridos"}), 400
+        if not isinstance(data['sueldo'], (int, float)) or data['sueldo'] <= 0:
+            return jsonify({"error": "El sueldo debe ser un número positivo"}), 400
+        if not isinstance(data['requerimientos'], list) or len(data['requerimientos']) == 0:
+            return jsonify({"error": "Debe especificar al menos un requerimiento"}), 400
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        try:
+            empresa_id = empresa_data['empresa_id']
+            cursor.execute("""
+                SELECT direccion FROM EMPRESA 
+                WHERE id = %s AND estado = TRUE AND aceptado = TRUE
+            """, (empresa_id,))
+            
+            empresa_result = cursor.fetchone()
+            if not empresa_result:
+                return jsonify({"error": "Empresa no encontrada o no autorizada"}), 403
+            direccion_empresa = empresa_result[0]  # Esta será la ubicación física
+            catalogos_validar = [
+                ('TIPO_CONTRATO', data['id_tipo_contrato']),
+                ('JORNADA_LABORAL', data['id_jornada_laboral']),
+                ('MODALIDAD_TRABAJO', data['id_modalidad_trabajo']),
+                ('AREA_TRABAJO', data['id_area_trabajo'])
+            ]
+            
+            for tabla, id_valor in catalogos_validar:
+                cursor.execute(f"SELECT COUNT(*) FROM {tabla} WHERE id = %s", (id_valor,))
+                if cursor.fetchone()[0] == 0:
+                    return jsonify({"error": f"ID inválido para {tabla}"}), 400
+            
+            # Validar requerimientos
+            for req_id in data['requerimientos']:
+                cursor.execute("SELECT COUNT(*) FROM REQUERIMIENTOS WHERE id = %s", (req_id,))
+                if cursor.fetchone()[0] == 0:
+                    return jsonify({"error": f"Requerimiento con ID {req_id} no existe"}), 400
+            
+            insert_empleo = """
+                INSERT INTO EMPLEO (
+                    nombre_puesto, sueldo, descripccion,
+                    id_TipoContrato, id_JornadaLaboral, id_ModalidadTrabajo,
+                    id_Empresa, id_AreaTrabajo
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """
+            
+            cursor.execute(insert_empleo, (
+                data['nombre_puesto'],
+                float(data['sueldo']),
+                data['descripcion'],
+                data['id_tipo_contrato'],
+                data['id_jornada_laboral'],
+                data['id_modalidad_trabajo'],
+                empresa_id,
+                data['id_area_trabajo']
+            ))
+            
+            empleo_id = cursor.lastrowid
+            for req_id in data['requerimientos']:
+                cursor.execute(
+                    "INSERT INTO EMPLEO_REQUERIMINETO (id_empleo, id_requerimiento) VALUES (%s, %s)",
+                    (empleo_id, req_id)
+                )
+            conn.commit()
+            
+            return jsonify({
+                "message": "Puesto de trabajo publicado exitosamente",
+                "empleo_id": empleo_id,
+                "nombre_puesto": data['nombre_puesto'],
+                "ubicacion_fisica": direccion_empresa,  # Mostrar la dirección de la empresa
+                "empresa_id": empresa_id
+            }), 201
+            
+        except Exception as e:
+            conn.rollback()
+            return jsonify({'error': f'Error al publicar empleo: {str(e)}'}), 400
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Endpoint para obtener el historial de empleos publicados por la empresa (CORREGIDO)
+@app.route('/api/empresa/empleos/historial', methods=['GET'])
+@empresa_required
+def obtener_historial_empleos(empresa_data):
+    """Obtener historial de empleos publicados por la empresa"""
+    try:
+        empresa_id = empresa_data['empresa_id']
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Consulta CORREGIDA - sin ubicacion_fisica en EMPLEO
+            query = """
+                SELECT 
+                    e.id,
+                    e.nombre_puesto,
+                    emp.direccion as ubicacion_fisica,
+                    e.sueldo,
+                    e.descripccion as descripcion,
+                    tc.contrato as tipo_contrato,
+                    jl.jornada as jornada_laboral,
+                    mt.modalidad as modalidad_trabajo,
+                    at.area_trabajo,
+                    emp.nombre as nombre_empresa,
+                    COUNT(ae.id) as total_aplicaciones
+                FROM EMPLEO e
+                JOIN TIPO_CONTRATO tc ON e.id_TipoContrato = tc.id
+                JOIN JORNADA_LABORAL jl ON e.id_JornadaLaboral = jl.id
+                JOIN MODALIDAD_TRABAJO mt ON e.id_ModalidadTrabajo = mt.id
+                JOIN AREA_TRABAJO at ON e.id_AreaTrabajo = at.id
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                LEFT JOIN APLICACION_EMPLEO ae ON e.id = ae.id_puesto
+                WHERE e.id_Empresa = %s
+                GROUP BY e.id, e.nombre_puesto, emp.direccion, e.sueldo, e.descripccion,
+                         tc.contrato, jl.jornada, mt.modalidad, at.area_trabajo, emp.nombre
+                ORDER BY e.id DESC
+            """
+            
+            cursor.execute(query, (empresa_id,))
+            empleos = cursor.fetchall()
+            
+            empleos_list = []
+            for empleo in empleos:
+                empleo_id = empleo[0]
+                
+                # Obtener requerimientos para este empleo
+                cursor.execute("""
+                    SELECT r.id, r.requerimiento 
+                    FROM REQUERIMIENTOS r
+                    JOIN EMPLEO_REQUERIMINETO er ON r.id = er.id_requerimiento
+                    WHERE er.id_empleo = %s
+                """, (empleo_id,))
+                
+                requerimientos = [{'id': req[0], 'nombre': req[1]} for req in cursor.fetchall()]
+                
+                empleos_list.append({
+                    "id": empleo[0],
+                    "nombre_puesto": empleo[1],
+                    "ubicacion_fisica": empleo[2],  # Dirección de la empresa
+                    "sueldo": float(empleo[3]),
+                    "descripcion": empleo[4],  # Corregido de 'descripccion'
+                    "tipo_contrato": empleo[5],
+                    "jornada_laboral": empleo[6],
+                    "modalidad_trabajo": empleo[7],
+                    "area_trabajo": empleo[8],
+                    "nombre_empresa": empleo[9],
+                    "total_aplicaciones": empleo[10],
+                    "requerimientos": requerimientos
+                })
+            
+            return jsonify({
+                "message": "Historial de empleos obtenido exitosamente",
+                "total": len(empleos_list),
+                "empleos": empleos_list
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
 
 # ---------- Endpoints extras ----------
 @app.route('/api/state', methods=['GET'])
