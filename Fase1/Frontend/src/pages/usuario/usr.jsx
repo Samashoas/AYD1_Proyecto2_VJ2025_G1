@@ -401,18 +401,7 @@ const Usr = () => {
           
           {/* Filtros rápidos */}
           <div className="mb-4 d-flex flex-wrap gap-2">
-            <Button variant="outline-secondary" onClick={() => setFiltroUbicacion('Remoto')}>
-              <FaMapMarkerAlt className="me-2" /> Remoto
-            </Button>
-            <Button variant="outline-secondary" onClick={() => setFiltroUbicacion('Ciudad de Guatemala')}>
-              <FaMapMarkerAlt className="me-2" /> CD Guatemala
-            </Button>
-            <Button variant="outline-secondary" onClick={() => setFiltroArea('Tecnología e IT')}>
-              <FaFilter className="me-2" /> IT
-            </Button>
-            <Button variant="outline-secondary" onClick={() => setFiltroArea('Finanzas')}>
-              <FaFilter className="me-2" /> Finanzas
-            </Button>
+            
             <Button variant="outline-secondary" onClick={() => {
               setBusqueda('');
               setFiltroUbicacion('');

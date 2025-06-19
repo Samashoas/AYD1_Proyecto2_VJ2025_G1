@@ -576,6 +576,10 @@ const EmpresaDashboard = () => {
       const application = applications.find(app => app.id === id);
       alert(`Correo enviado a ${application.nombreCompleto} (${application.email}) como finalista para el puesto de ${application.puesto}`);
     }
+    if (newStatus === 'Proceso Finalizado') {
+      const application = applications.find(app => app.id === id);
+      alert(`Correo enviado a ${application.nombreCompleto} (${application.email}) informando que el proceso ha finalizado`);
+    }
   };
 
   const handleCreateJob = () => {
