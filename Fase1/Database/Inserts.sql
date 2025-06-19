@@ -16,3 +16,11 @@ INSERT INTO GIRO_NEGOCIO (tipo_negocio) VALUES
 ('Centro de Copiado'),
 ('Venta de Celulares'),
 ('Agencia de Viajes');
+
+INSERT INTO REQUERIMIENTOS (requerimiento) 
+VALUES 
+('Requerimiento de hardware mínimo'),
+('Requerimiento de acceso a la red'),
+('Requerimiento de almacenamiento de datos'),
+('Requerimiento de compatibilidad con sistemas operativos'),
+('Requerimiento de seguridad y encriptación');

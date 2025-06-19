@@ -21,3 +21,4 @@ SELECT
 FROM USUARIOS u
 JOIN INFO_USUARIOS iu ON u.id_InfoUsuario = iu.id
 WHERE u.estado = TRUE
+
