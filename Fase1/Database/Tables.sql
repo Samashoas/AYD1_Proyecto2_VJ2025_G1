@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS EMPRESA(
     nombre VARCHAR(100) NOT NULL,
     nit BIGINT NOT NULL UNIQUE CHECK(LENGTH(nit) = 9),
     direccion TEXT NOT NULL,
+    telefono VARCHAR(15) NOT NULL,
     correo VARCHAR(50) NOT NULL UNIQUE CHECK (correo REGEXP '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$'),
     passw VARCHAR(100) NOT NULL UNIQUE,
     id_GiroNegocio INT NOT NULL, FOREIGN KEY (id_GiroNegocio) REFERENCES GIRO_NEGOCIO(id),
