@@ -19,8 +19,24 @@ INSERT INTO GIRO_NEGOCIO (tipo_negocio) VALUES
 
 INSERT INTO REQUERIMIENTOS (requerimiento) 
 VALUES 
-('Requerimiento de hardware mínimo'),
-('Requerimiento de acceso a la red'),
-('Requerimiento de almacenamiento de datos'),
-('Requerimiento de compatibilidad con sistemas operativos'),
-('Requerimiento de seguridad y encriptación');
+('Primaria completa'),
+('2 años en el área'),
+('Español e Inglés'),
+('22 a 40 años'),
+('Título universitario');
+
+INSERT INTO AREA_TRABAJO (area_trabajo)
+VALUES
+('IT'),
+('FINANZAS'),
+('RECURSOS HUMANOS'),
+('VENTAS'),
+('MARKETING'),
+('OPERACIONES'),
+('LOGÍSTICA'),
+('ATENCIÓN AL CLIENTE'),
+('DESARROLLO DE SOFTWARE'),
+('ADMINISTRACIÓN'),
+('COMPRAS'),
+('SISTEMAS'),
+('LEGAL');
