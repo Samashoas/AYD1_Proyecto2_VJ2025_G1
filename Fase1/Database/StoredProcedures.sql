@@ -47,6 +47,11 @@ BEGIN
 	END IF;
 END;
 //
+/*
+CREATE PROCEDURE sp_new_job(
+	
+)
+*/
 
 -- Cambios de estado
 CREATE PROCEDURE sp_accept_company(

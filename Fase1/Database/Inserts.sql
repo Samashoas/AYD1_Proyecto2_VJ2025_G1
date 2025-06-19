@@ -1,5 +1,18 @@
 /* Los inserts que se encuentran en este archivo nos informacion escencial para las siguientes tablas*/
 -- GIRO DE NEGOCIO 
+INSERT INTO TIPO_CONTRATO (contrato) VALUES 
+('indefinido'),
+('temporal');
+
+INSERT INTO JORNADA_LABORAL (jornada) VALUES
+('timpo completo'),
+('medio tiempo');
+
+INSERT INTO MODALIDAD_TRABAJO (modalidad) VALUES
+('presencial'),
+('remoto'),
+('hibrido');
+ 
 INSERT INTO GIRO_NEGOCIO (tipo_negocio) VALUES 
 ('Restaurante'),
 ('Tienda de Ropa'),
