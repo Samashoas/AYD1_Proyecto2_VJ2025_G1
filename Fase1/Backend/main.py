@@ -84,7 +84,7 @@ class MODALIDAD_TRABAJO(db.Model):
 class AREA_TRABAJO(db.Model):
     __tablename__ = 'AREA_TRABAJO'
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    area = db.Column(db.String(30), nullable=False)
+    area_trabajo = db.Column(db.String(30), nullable=False)
 
 class EMPLEO(db.Model):
     __tablename__ = 'EMPLEO'
@@ -1017,6 +1017,167 @@ def obtener_historial_empleos(empresa_data):
             return jsonify({
                 "message": "Historial de empleos obtenido exitosamente",
                 "total": len(empleos_list),
+                "empleos": empleos_list
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# ---------- Endpoints de usuarios ----------
+# Decorator para verificar que sea un usuario autenticado
+def usuario_required(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        try:
+            from flask_jwt_extended import verify_jwt_in_request, get_jwt_identity, get_jwt
+            verify_jwt_in_request()
+            
+            current_user_identity = get_jwt_identity()
+            
+            # Verificar que el identity sea 'usuario'
+            if current_user_identity != 'usuario':
+                return jsonify({"error": "Acceso denegado. Se requiere autenticación de usuario."}), 403
+            
+            # Obtener los claims adicionales
+            claims = get_jwt()
+            
+            # Verificar que tenga user_id
+            if not claims.get('user_id'):
+                return jsonify({"error": "Token de usuario inválido."}), 403
+            
+            # Crear datos del usuario
+            usuario_data = {
+                'identity': current_user_identity,
+                'user_id': claims.get('user_id'),
+                'info_user_id': claims.get('info_user_id'),
+                'correo': claims.get('correo'),
+                'nombre_completo': claims.get('nombre_completo'),
+                'role': claims.get('role')
+            }
+            
+            return f(usuario_data, *args, **kwargs)
+            
+        except Exception as e:
+            error_msg = str(e)
+            if 'Invalid payload string' in error_msg:
+                return jsonify({"error": "Token JWT corrupto. Vuelva a iniciar sesión."}), 401
+            elif 'utf-8' in error_msg:
+                return jsonify({"error": "Error de codificación en token. Vuelva a iniciar sesión."}), 401
+            elif 'decode' in error_msg:
+                return jsonify({"error": "Token inválido. Vuelva a iniciar sesión."}), 401
+            else:
+                return jsonify({"error": f"Token inválido: {str(e)}"}), 401
+    
+    return wrapper
+
+# ---------- Endpoints para usuarios ----------
+
+# Endpoint para la página principal - Ver todas las ofertas de trabajo activas
+@app.route('/api/usuario/empleos', methods=['GET'])
+@usuario_required
+def obtener_empleos_disponibles(usuario_data):
+    """Obtener todas las ofertas de trabajo activas para mostrar en la página principal"""
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Query para obtener todos los empleos activos con la información requerida
+            query = """
+                SELECT 
+                    e.id,
+                    e.nombre_puesto,
+                    emp.nombre as nombre_empresa,
+                    emp.direccion as ubicacion,
+                    e.sueldo
+                FROM EMPLEO e
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                WHERE emp.estado = TRUE AND emp.aceptado = TRUE
+                ORDER BY e.id DESC
+            """
+            
+            cursor.execute(query)
+            empleos = cursor.fetchall()
+            
+            empleos_list = []
+            for empleo in empleos:
+                empleos_list.append({
+                    "id": empleo[0],
+                    "nombre_puesto": empleo[1],
+                    "empresa": empleo[2],
+                    "ubicacion": empleo[3],
+                    "sueldo": float(empleo[4]),
+                })
+            
+            return jsonify({
+                "message": "Ofertas de trabajo obtenidas exitosamente",
+                "total_empleos": len(empleos_list),
+                "empleos": empleos_list
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Endpoint para buscar empleos por área de trabajo usando ID del área en la ruta
+@app.route('/api/usuario/empleos/area/<int:area_id>', methods=['GET'])
+@usuario_required
+def buscar_empleos_por_area_id(usuario_data, area_id):
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("SELECT area_trabajo FROM AREA_TRABAJO WHERE id = %s", (area_id,))
+            area_result = cursor.fetchone()
+            if not area_result:
+                return jsonify({"error": "Área de trabajo no encontrada"}), 404
+            
+            area_nombre = area_result[0]
+            query = """
+                SELECT 
+                    e.id,
+                    e.nombre_puesto,
+                    emp.nombre as nombre_empresa,
+                    emp.direccion as ubicacion,
+                    e.sueldo,
+                    at.area_trabajo
+                FROM EMPLEO e
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                JOIN AREA_TRABAJO at ON e.id_AreaTrabajo = at.id
+                WHERE emp.estado = TRUE 
+                    AND emp.aceptado = TRUE 
+                    AND at.id = %s
+                ORDER BY e.id DESC
+            """
+            
+            cursor.execute(query, (area_id,))
+            empleos = cursor.fetchall()
+            empleos_list = []
+            for empleo in empleos:
+                empleos_list.append({
+                    "id": empleo[0],
+                    "nombre_puesto": empleo[1],
+                    "empresa": empleo[2],
+                    "ubicacion": empleo[3],
+                    "sueldo": float(empleo[4]),
+                    "area_trabajo": empleo[5]
+                })
+            
+            return jsonify({
+                "message": f"Empleos encontrados en el área '{area_nombre}'",
+                "area_filtrada": {
+                    "id": area_id,
+                    "nombre": area_nombre
+                },
+                "total_resultados": len(empleos_list),
                 "empleos": empleos_list
             }), 200
             
