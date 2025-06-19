@@ -948,7 +948,6 @@ def publicar_empleo(empresa_data):
 @app.route('/api/empresa/empleos/historial', methods=['GET'])
 @empresa_required
 def obtener_historial_empleos(empresa_data):
-    """Obtener historial de empleos publicados por la empresa"""
     try:
         empresa_id = empresa_data['empresa_id']
         
@@ -956,7 +955,6 @@ def obtener_historial_empleos(empresa_data):
         cursor = conn.cursor()
         
         try:
-            # Consulta CORREGIDA - sin ubicacion_fisica en EMPLEO
             query = """
                 SELECT 
                     e.id,
@@ -1005,7 +1003,7 @@ def obtener_historial_empleos(empresa_data):
                     "nombre_puesto": empleo[1],
                     "ubicacion_fisica": empleo[2],  # Dirección de la empresa
                     "sueldo": float(empleo[3]),
-                    "descripcion": empleo[4],  # Corregido de 'descripccion'
+                    "descripcion": empleo[4],
                     "tipo_contrato": empleo[5],
                     "jornada_laboral": empleo[6],
                     "modalidad_trabajo": empleo[7],
@@ -1081,7 +1079,6 @@ def usuario_required(f):
 @app.route('/api/usuario/empleos', methods=['GET'])
 @usuario_required
 def obtener_empleos_disponibles(usuario_data):
-    """Obtener todas las ofertas de trabajo activas para mostrar en la página principal"""
     try:
         conn = db.engine.raw_connection()
         cursor = conn.cursor()
@@ -1543,6 +1540,81 @@ def cancelar_aplicacion(usuario_data, aplicacion_id):
         except Exception as e:
             conn.rollback()
             return jsonify({'error': f'Error al cancelar aplicación: {str(e)}'}), 400
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# ---------- Endpoints de empresa Parte 2 ----------
+# Endpoint para obtener todas las aplicaciones recibidas por la empresa
+@app.route('/api/empresa/aplicaciones', methods=['GET'])
+@empresa_required
+def obtener_aplicaciones_recibidas(empresa_data):
+    try:
+        empresa_id = empresa_data['empresa_id']
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Query para obtener todas las aplicaciones a empleos de esta empresa
+            query = """
+                SELECT 
+                    ae.id as aplicacion_id,
+                    ae.FechaAplicacion,
+                    CONCAT(u.nombre, ' ', u.apellido) as nombre_completo,
+                    e.nombre_puesto,
+                    iu.correo,
+                    ae.EstadoCV,
+                    ae.EstadoAplicacion,
+                    e.id as empleo_id,
+                    u.id as usuario_id
+                FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                JOIN USUARIOS u ON ae.id_aplicante = u.id
+                JOIN INFO_USUARIOS iu ON u.id_InfoUsuario = iu.id
+                WHERE e.id_Empresa = %s AND ae.EstadoAplicacion != 'cancelado'
+                ORDER BY ae.FechaAplicacion DESC
+            """
+            
+            cursor.execute(query, (empresa_id,))
+            aplicaciones = cursor.fetchall()
+            
+            aplicaciones_list = []
+            for aplicacion in aplicaciones:
+                # Formatear la fecha
+                fecha_aplicacion = aplicacion[1]
+                if isinstance(fecha_aplicacion, datetime):
+                    fecha_str = fecha_aplicacion.strftime('%Y-%m-%d %H:%M:%S')
+                else:
+                    fecha_str = str(fecha_aplicacion)
+                
+                aplicaciones_list.append({
+                    "aplicacion_id": aplicacion[0],
+                    "fecha_aplicacion": fecha_str,
+                    "aplicante": {
+                        "id": aplicacion[8],
+                        "nombre_completo": aplicacion[2],
+                        "correo": aplicacion[4]
+                    },
+                    "puesto": {
+                        "id": aplicacion[7],
+                        "nombre_puesto": aplicacion[3]
+                    },
+                    "estados": {
+                        "estado_cv": aplicacion[5],
+                        "estado_aplicacion": aplicacion[6]
+                    }
+                })
+            
+            return jsonify({
+                "message": "Aplicaciones recibidas obtenidas exitosamente",
+                "aplicaciones": aplicaciones_list
+            }), 200
             
         finally:
             cursor.close()
