@@ -150,7 +150,7 @@ def registrar_usuario():
                 data['nombre'], 
                 data['apellido'], 
                 int(data['cui']), 
-                data['genero'], 
+                data['genero'].lower(), 
                 data['direccion'], 
                 data['fecha_nacimiento'],
             ]) 

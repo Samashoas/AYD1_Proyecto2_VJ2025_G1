@@ -16,19 +16,20 @@ export const usuarioApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ correo, passw })
     });
-    return handleResponse(response);
+    const result = await handleResponse(response);
+    return result;
   },
 
   registrar: async (formData) => {
     const payload = {
       nombre: formData.nombre,
-      apellido: formData.apellidos,
+      apellido: formData.apellido,
       cui: formData.cui,
-      genero: formData.genero,
+      genero: formData.genero.toLowerCase(),
       direccion: formData.direccion,
       fecha_nacimiento: formData.fechaNacimiento,
       telefono: formData.telefono,
-      correo: formData.email,
+      correo: formData.correo,
       passw: formData.password
     };
 
@@ -37,6 +38,7 @@ export const usuarioApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    return handleResponse(response);
+    const result = await handleResponse(response);
+    return result;
   }
 };
