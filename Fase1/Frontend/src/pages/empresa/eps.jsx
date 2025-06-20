@@ -657,7 +657,7 @@ const EmpresaDashboard = () => {
 
   const empresaData = (location.state && location.state.empresaData) || 
                      JSON.parse(localStorage.getItem('empresaData')) || 
-                     { nombre: "TechCorp Guatemala" };
+                     { nombre: "TechCorp Guatemala????" };
 
   const [jobForm, setJobForm] = useState({
     nombre: '',
