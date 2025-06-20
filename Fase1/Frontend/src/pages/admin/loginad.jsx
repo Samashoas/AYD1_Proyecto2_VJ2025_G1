@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Form, Button, Alert, Container } from 'react-bootstrap';
+import { Form, Button, Alert, Container, Spinner } from 'react-bootstrap';
 import { Lock, Envelope, ShieldLock } from 'react-bootstrap-icons';
+import { adminAuth } from '../../services/adminApi';
 
 const LoginAdmin = () => {
   const [email, setEmail] = useState('');
@@ -10,25 +11,19 @@ const LoginAdmin = () => {
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
 
-  const ADMIN_CREDENTIALS = {
-    email: 'a@gmail.com',
-    password: '123'
-  };
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setIsLoading(true);
+    setError('');
 
-    if (email === ADMIN_CREDENTIALS.email && password === ADMIN_CREDENTIALS.password) {
-      setTimeout(() => {
-        setIsLoading(false);
-        navigate('/admin/hash');
-      }, 1000);
-    } else {
-      setTimeout(() => {
-        setIsLoading(false);
-        setError('Credenciales incorrectas');
-      }, 1000);
+    try {
+      const response = await adminAuth.loginStep1(email, password);
+      localStorage.setItem('admin_temp_token', response.temp_token);
+      navigate('/admin/hash');
+    } catch (err) {
+      setError(err.message || 'Error al iniciar sesión');
+    } finally {
+      setIsLoading(false);
     }
   };
 
