@@ -114,3 +114,37 @@ export const usuariosApi = {
     return handleResponse(response);
   }
 };
+
+export const reportesApi = {
+  // Top 3 empresas con más empleos
+  getEmpresasMasEmpleos: async (token) => {
+    const response = await fetch(`${API_BASE_URL}/admin/reportes/empresas-mas-empleos`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    return handleResponse(response);
+  },
+
+  // Áreas más buscadas
+  getAreasMasBuscadas: async (token) => {
+    const response = await fetch(`${API_BASE_URL}/admin/reportes/areas-mas-buscadas`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    return handleResponse(response);
+  },
+
+  // Estado de empresas (pie chart)
+  getEstadoEmpresas: async (token) => {
+    const response = await fetch(`${API_BASE_URL}/admin/reportes/estado-empresas`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    return handleResponse(response);
+  },
+
+  // Top empleos con más aplicaciones
+  getEmpleosMasAplicaciones: async (token) => {
+    const response = await fetch(`${API_BASE_URL}/admin/reportes/empleos-mas-aplicaciones`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    return handleResponse(response);
+  }
+};
