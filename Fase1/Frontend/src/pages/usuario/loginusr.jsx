@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Form, Button, Alert, Container } from 'react-bootstrap';
 import { Envelope, Lock, PersonCheck } from 'react-bootstrap-icons';
+import { usuarioApi } from '../../services/usrApi'; 
+
 
 const LoginUsuario = ({ rol, setRol }) => {
   const [email, setEmail] = useState('');
@@ -10,55 +12,25 @@ const LoginUsuario = ({ rol, setRol }) => {
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    setIsLoading(true);
+  const handleSubmit = async (e) => {
+  e.preventDefault();
+  setIsLoading(true);
+  setError('');
 
-    // ************************************************
-    // VALIDACIÓN LOCAL TEMPORAL (ELIMINAR EN PRODUCCIÓN)
-    // Solo para pruebas de desarrollo
-    // ************************************************
-    if (email === '1@gmail.com' && password === '123') {
-      setRol('user');
-      setTimeout(() => {
-        setIsLoading(false);
-        navigate('/usuario/usr');
-      }, 1000);
-      return;
-    }
-    
-    setTimeout(() => {
-      setIsLoading(false);
-      setError('Credenciales incorrectas');
-    }, 1000);
+  try {
+    const data = await usuarioApi.login(email, password);
 
-    // ************************************************
-    // CÓDIGO PARA PRODUCCIÓN (CON API REAL):
-    /*
-    try {
-      const response = await fetch('URL_DEL_BACKEND/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
-      });
-      
-      const data = await response.json();
-      
-      if (response.ok) {
-        setRol('user');
-        localStorage.setItem('token', data.token);
-        navigate('/usuario/usr');
-      } else {
-        setError(data.message || 'Error en autenticación');
-      }
-    } catch (err) {
-      setError('Error de conexión con el servidor');
-    } finally {
-      setIsLoading(false);
-    }
-    */
-    // ************************************************
-  };
+    localStorage.setItem('token', data.access_token);
+    localStorage.setItem('usuario', JSON.stringify(data.user_data));
+
+    setRol('user');
+    navigate('/usuario/usr');
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
