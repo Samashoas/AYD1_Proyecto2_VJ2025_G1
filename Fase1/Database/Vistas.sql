@@ -20,5 +20,26 @@ SELECT
 	u.id, u.nombre, u.apellido, u.cui, u.genero, u.direccion, u.fecha_nacimiento, iu.telefono, iu.correo, iu.passw
 FROM USUARIOS u
 JOIN INFO_USUARIOS iu ON u.id_InfoUsuario = iu.id
-WHERE u.estado = TRUE
+WHERE u.estado = TRUE;
+
+-- Empleos regisrados
+CREATE VIEW vw_empleos_registrados AS
+SELECT 
+    e.id AS id_empleo,
+    e.nombre_puesto,
+    e.sueldo,
+    e.descripccion,
+    tc.contrato AS tipo_contrato,
+    jl.jornada AS jornada_laboral,
+    mt.modalidad AS modalidad_trabajo,
+    emp.nombre AS empresa,
+    emp.correo AS correo_empresa,
+    at.area_trabajo
+FROM EMPLEO e
+JOIN TIPO_CONTRATO tc ON e.id_TipoContrato = tc.id
+JOIN JORNADA_LABORAL jl ON e.id_JornadaLaboral = jl.id
+JOIN MODALIDAD_TRABAJO mt ON e.id_ModalidadTrabajo = mt.id
+JOIN EMPRESA emp ON e.id_Empresa = emp.id
+JOIN AREA_TRABAJO at ON e.id_AreaTrabajo = at.id;
+
 

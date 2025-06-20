@@ -47,11 +47,64 @@ BEGIN
 	END IF;
 END;
 //
-/*
-CREATE PROCEDURE sp_new_job(
-	
+
+CREATE PROCEDURE sp_register_new_job(
+    IN p_nombre_puesto VARCHAR(50),
+    IN p_sueldo DECIMAL(16,2),
+    IN p_descripccion TEXT,
+    IN p_id_TipoContrato INT,
+    IN p_id_JornadaLaboral INT,
+    IN p_id_ModalidadTrabajo INT,
+    IN p_id_Empresa INT,
+    IN p_id_AreaTrabajo INT,
+    IN p_requerimientos TEXT -- Requerimientos separados por coma (por ejemplo: '1,3,5')
 )
-*/
+BEGIN
+    DECLARE v_empleo_id INT;
+    DECLARE v_requerimiento_id INT;
+    DECLARE done INT DEFAULT FALSE;
+    DECLARE requerimiento_cursor CURSOR FOR 
+        SELECT CAST(TRIM(SUBSTRING_INDEX(SUBSTRING_INDEX(p_requerimientos, ',', numbers.n), ',', -1)) AS UNSIGNED) AS id
+        FROM (
+            SELECT 1 AS n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION 
+            SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10
+        ) AS numbers
+        WHERE numbers.n <= 1 + LENGTH(p_requerimientos) - LENGTH(REPLACE(p_requerimientos, ',', ''));
+
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = TRUE;
+
+    -- Insertar en EMPLEO
+    INSERT INTO EMPLEO (
+        nombre_puesto, sueldo, descripccion,
+        id_TipoContrato, id_JornadaLaboral, id_ModalidadTrabajo,
+        id_Empresa, id_AreaTrabajo
+    )
+    VALUES (
+        p_nombre_puesto, p_sueldo, p_descripccion,
+        p_id_TipoContrato, p_id_JornadaLaboral, p_id_ModalidadTrabajo,
+        p_id_Empresa, p_id_AreaTrabajo
+    );
+
+    SET v_empleo_id = LAST_INSERT_ID();
+
+    -- Insertar los requerimientos asociados
+    OPEN requerimiento_cursor;
+
+    leer_loop: LOOP
+        FETCH requerimiento_cursor INTO v_requerimiento_id;
+        IF done THEN
+            LEAVE leer_loop;
+        END IF;
+
+        INSERT INTO EMPLEO_REQUERIMINETO (id_empleo, id_requerimiento)
+        VALUES (v_empleo_id, v_requerimiento_id);
+    END LOOP;
+
+    CLOSE requerimiento_cursor;
+END;
+//
+
+
 
 -- Cambios de estado
 CREATE PROCEDURE sp_accept_company(
