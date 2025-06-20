@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   PeopleFill, FileEarmarkText, Plus, Eye, CheckCircle, XCircle, Calendar,
   GeoAlt, Building, Cash, Clock, Book, Globe, Person,
@@ -55,7 +55,7 @@ const mockData = {
       id: 2,
       nombre: 'Analista de Datos',
       ubicacion: 'Antigua Guatemala',
-      empresa: 'DataInsights SA',
+      empresa: 'TechCorp Guatemala',
       sueldo: 7500,
       tipoContrato: 'temporal',
       jornada: 'tiempo completo',
@@ -106,7 +106,7 @@ const ApplicationsView = ({
 }) => {
   const filteredApplications = applications.filter(app => {
     const matchesSearch = app.nombreCompleto.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         app.puesto.toLowerCase().includes(searchTerm.toLowerCase());
+    app.puesto.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesFilter = filterStatus === 'todos' || app.estado === filterStatus;
     return matchesSearch && matchesFilter;
   });
@@ -369,7 +369,7 @@ const JobHistoryView = ({ jobs, onCreateJob }) => (
   </div>
 );
 
-const JobForm = ({ jobForm, onJobFormChange, onSubmit, onCancel }) => (
+const JobForm = ({ jobForm, onJobFormChange, onSubmit, onCancel, empresaNombre }) => (
   <div>
     <button 
       className="btn btn-outline-secondary mb-4 d-flex align-items-center"
@@ -412,8 +412,8 @@ const JobForm = ({ jobForm, onJobFormChange, onSubmit, onCancel }) => (
                 type="text"
                 className="form-control"
                 name="empresa"
-                value={jobForm.empresa}
-                onChange={onJobFormChange}
+                value={empresaNombre}
+                readOnly
                 required
               />
             </div>
@@ -549,11 +549,17 @@ const EmpresaDashboard = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('todos');
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Obtener datos de la empresa del estado de navegación o localStorage
+  const empresaData = (location.state && location.state.empresaData) || 
+                     JSON.parse(localStorage.getItem('empresaData')) || 
+                     { nombre: "TechCorp Guatemala" }; // Valor por defecto
 
   const [jobForm, setJobForm] = useState({
     nombre: '',
     ubicacion: '',
-    empresa: '',
+    empresa: empresaData.nombre,
     sueldo: '',
     tipoContrato: 'indefinido',
     jornada: 'tiempo completo',
@@ -583,7 +589,7 @@ const EmpresaDashboard = () => {
   };
 
   const handleCreateJob = () => {
-    if (!jobForm.nombre || !jobForm.ubicacion || !jobForm.empresa || !jobForm.sueldo || !jobForm.descripcion) {
+    if (!jobForm.nombre || !jobForm.ubicacion || !jobForm.sueldo || !jobForm.descripcion) {
       alert('Por favor completa todos los campos obligatorios');
       return;
     }
@@ -601,7 +607,7 @@ const EmpresaDashboard = () => {
     setJobForm({
       nombre: '',
       ubicacion: '',
-      empresa: '',
+      empresa: empresaData.nombre,
       sueldo: '',
       tipoContrato: 'indefinido',
       jornada: 'tiempo completo',
@@ -622,7 +628,8 @@ const EmpresaDashboard = () => {
   };
 
   const handleLogout = () => {
-    // Aquí puedes agregar lógica adicional para limpiar el estado de autenticación
+    // Limpiar datos de autenticación
+    localStorage.removeItem('empresaData');
     navigate('/logineps');
   };
 
@@ -632,7 +639,7 @@ const EmpresaDashboard = () => {
         <div className="container">
           <div className="d-flex align-items-center">
             <Building className="me-2 text-primary" size={24} />
-            <span className="navbar-brand fw-bold">Panel de Empresa</span>
+            <span className="navbar-brand fw-bold">Panel de Empresa - {empresaData.nombre}</span>
           </div>
           
           <div className="d-flex align-items-center">
@@ -678,6 +685,7 @@ const EmpresaDashboard = () => {
             onJobFormChange={handleJobFormChange}
             onSubmit={handleCreateJob}
             onCancel={() => setShowJobForm(false)}
+            empresaNombre={empresaData.nombre}
           />
         ) : activeTab === 'aplicaciones' ? (
           <ApplicationsView 

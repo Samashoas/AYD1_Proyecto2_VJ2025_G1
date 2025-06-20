@@ -4,32 +4,89 @@ import { Form, Button, Alert, Container } from 'react-bootstrap';
 import { Envelope, Lock, Building } from 'react-bootstrap-icons';
 
 const LoginEmpresa = () => {
-  const [rut, setRut] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setIsLoading(true);
+    setError('');
 
     // ************************************************
-    // VALIDACIÓN LOCAL TEMPORAL (ELIMINAR EN PRODUCCIÓN)
-    // Solo para pruebas de desarrollo
+    // IMPLEMENTACIÓN PARA DESARROLLO (SIMULACIÓN)
     // ************************************************
-    if (rut === 'e@gmail.com' && password === '123') {
-      setTimeout(() => {
+    if (process.env.NODE_ENV === 'development') {
+      if (email === 'e@gmail.com' && password === '123') {
+        // Datos simulados de empresa para desarrollo
+        const empresaData = {
+          nombre: "TechCorp Guatemala xD ñññ",
+          id: 1,
+          email: "e@gmail.com",
+        };
+        
+        // Opción 1: Pasar por estado de navegación (recomendado para SPA)
+        navigate('/empresa/eps', { state: { empresaData } });
+        
+        // Opción 2: Guardar en localStorage (persistente)
+        localStorage.setItem('empresaData', JSON.stringify(empresaData));
+        
+        return;
+      } else {
+        setError('Credenciales incorrectas (dev: e@gmail.com / 123)');
         setIsLoading(false);
-        navigate('/empresa/eps');
-      }, 1000);
-      return;
+        return;
+      }
     }
-    
-    setTimeout(() => {
+
+    // ************************************************
+    // IMPLEMENTACIÓN PARA PRODUCCIÓN (CON API REAL)
+    // ************************************************
+    try {
+      const response = await fetch('https://api.tuapp.com/empresas/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Error en la autenticación');
+      }
+
+      // Guardar token de autenticación si es necesario
+      if (data.token) {
+        localStorage.setItem('authToken', data.token);
+      }
+
+      // Guardar datos de la empresa
+      const empresaData = {
+        nombre: data.empresa.nombre,
+        id: data.empresa.id,
+        email: data.empresa.email,
+        // otros campos que devuelva la API
+      };
+
+      // Opción 1: Pasar datos por estado de navegación
+      navigate('/empresa/eps', { state: { empresaData } });
+
+      // Opción 2: Guardar en localStorage (persistente)
+      localStorage.setItem('empresaData', JSON.stringify(empresaData));
+
+      // Opción 3: Guardar en sessionStorage (solo para la sesión actual)
+      sessionStorage.setItem('empresaData', JSON.stringify(empresaData));
+
+    } catch (err) {
+      setError(err.message || 'Error al iniciar sesión');
+      console.error('Error en login:', err);
+    } finally {
       setIsLoading(false);
-      setError('Credenciales incorrectas');
-    }, 1000);
+    }
   };
 
   return (
@@ -53,8 +110,8 @@ const LoginEmpresa = () => {
                   </span>
                   <Form.Control
                     type="email"
-                    value={rut}
-                    onChange={(e) => setRut(e.target.value)}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     placeholder="empresa@ejemplo.com"
                     required
                   />
