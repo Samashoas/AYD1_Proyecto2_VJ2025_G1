@@ -48,6 +48,7 @@ BEGIN
 END;
 //
 
+-- Crear un nuevo empleo
 CREATE PROCEDURE sp_register_new_job(
     IN p_nombre_puesto VARCHAR(50),
     IN p_sueldo DECIMAL(16,2),
@@ -104,7 +105,51 @@ BEGIN
 END;
 //
 
+-- Aplicar al empleo
+CREATE PROCEDURE sp_registrar_aplicacion_empleo (
+    IN p_id_aplicante INT,
+    IN p_id_puesto INT,
+    IN p_cv_aplicante MEDIUMBLOB
+)
+BEGIN
+    DECLARE v_count INT;
 
+    -- Verificar que el aplicante exista
+    SELECT COUNT(*) INTO v_count
+    FROM USUARIOS
+    WHERE id = p_id_aplicante;
+
+    IF v_count = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'El aplicante no existe';
+    END IF;
+
+    -- Verificar que el puesto exista
+    SELECT COUNT(*) INTO v_count
+    FROM EMPLEO_REQUERIMINETO
+    WHERE id = p_id_puesto;
+
+    IF v_count = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'El puesto (requerimiento) no existe';
+    END IF;
+
+    -- Insertar la aplicación
+    INSERT INTO APLICACION_EMPLEO (
+        id_aplicante,
+        id_puesto,
+        cv_aplicante,
+        EstadoCV,
+        EstadoAplicacion
+    )
+    VALUES (
+        p_id_aplicante,
+        p_id_puesto,
+        p_cv_aplicante,
+        'no visto',
+        'en proceso'
+    );
+END;
 
 -- Cambios de estado
 CREATE PROCEDURE sp_accept_company(
