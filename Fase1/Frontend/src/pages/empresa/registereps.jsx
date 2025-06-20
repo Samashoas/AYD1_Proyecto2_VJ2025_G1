@@ -5,43 +5,45 @@ import { FaBuilding, FaIdCardAlt, FaMapMarkerAlt, FaPhone, FaBriefcase, FaEnvelo
 
 const RegisterEmpresa = () => {
   const navigate = useNavigate();
+  
+  // Mapeo de giros de negocio con IDs numéricos
+  const GIROS_NEGOCIOS = [
+    { id: 1, nombre: 'Restaurante' },
+    { id: 2, nombre: 'Tienda de Ropa' },
+    { id: 3, nombre: 'Papelería' },
+    { id: 4, nombre: 'Farmacia' },
+    { id: 5, nombre: 'Ferretería' },
+    { id: 6, nombre: 'Supermercado' },
+    { id: 7, nombre: 'Panadería' },
+    { id: 8, nombre: 'Finanzas' },
+    { id: 9, nombre: 'Estética/Salón de Belleza' },
+    { id: 10, nombre: 'Tienda de Electrónica' },
+    { id: 11, nombre: 'Librería' },
+    { id: 12, nombre: 'Tienda de Mascotas' },
+    { id: 13, nombre: 'Centro de Copiado' },
+    { id: 14, nombre: 'Venta de Celulares' },
+    { id: 15, nombre: 'Agencia de Viajes' }
+  ];
+
   const [formData, setFormData] = useState({
     nombreEmpresa: '',
     nit: '',
     direccion: '',
     telefono: '',
-    giroNegocio: '', // Ahora será un valor seleccionado del combo box
+    giroNegocioId: '', // Cambiado a ID numérico
     email: '',
     password: '',
     confirmPassword: ''
   });
+  
   const [errors, setErrors] = useState({});
   const [success, setSuccess] = useState(false);
-
-  // Datos mapeados para el combo box (simulando respuesta de BD/API)
-  const girosNegocios = [
-    'Restaurante',
-    'Tienda de Ropa',
-    'Papelería',
-    'Farmacia',
-    'Ferretería',
-    'Supermercado',
-    'Panadería',
-    'Finanzas',
-    'Estética/Salón de Belleza',
-    'Tienda de Electrónica',
-    'Librería',
-    'Tienda de Mascotas',
-    'Centro de Copiado',
-    'Venta de Celulares',
-    'Agencia de Viajes'
-  ];
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData({
       ...formData,
-      [name]: value
+      [name]: name === 'giroNegocioId' ? parseInt(value) : value
     });
   };
 
@@ -53,7 +55,7 @@ const RegisterEmpresa = () => {
     if (!formData.nit.trim()) newErrors.nit = 'NIT es requerido';
     if (!formData.direccion.trim()) newErrors.direccion = 'Dirección es requerida';
     if (!formData.telefono.trim()) newErrors.telefono = 'Teléfono es requerido';
-    if (!formData.giroNegocio.trim()) newErrors.giroNegocio = 'Giro de negocio es requerido';
+    if (!formData.giroNegocioId) newErrors.giroNegocio = 'Giro de negocio es requerido';
     
     if (!formData.email.trim()) {
       newErrors.email = 'Email es requerido';
@@ -78,6 +80,12 @@ const RegisterEmpresa = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (validateForm()) {
+      // Aquí puedes enviar formData.giroNegocioId a tu API (será 1, 2, 3...)
+      console.log('Datos a enviar:', {
+        ...formData,
+        giroNegocio: GIROS_NEGOCIOS.find(g => g.id === formData.giroNegocioId)?.nombre
+      });
+      
       setSuccess(true);
       setTimeout(() => navigate('/logineps'), 2000);
     }
@@ -186,16 +194,16 @@ const RegisterEmpresa = () => {
 
                     <FloatingLabel controlId="giroNegocio" label="Giro de negocio*" className="mb-3">
                       <Form.Select
-                        name="giroNegocio"
-                        value={formData.giroNegocio}
+                        name="giroNegocioId"
+                        value={formData.giroNegocioId}
                         onChange={handleChange}
                         isInvalid={!!errors.giroNegocio}
                         className="border-2"
                       >
                         <option value="">Seleccione un giro</option>
-                        {girosNegocios.map((giro, index) => (
-                          <option key={index} value={giro}>
-                            {giro}
+                        {GIROS_NEGOCIOS.map((giro) => (
+                          <option key={giro.id} value={giro.id}>
+                            {giro.nombre}
                           </option>
                         ))}
                       </Form.Select>
@@ -205,7 +213,7 @@ const RegisterEmpresa = () => {
                     </FloatingLabel>
                   </div>
 
-                  {/* Sección de credenciales */}
+                  {/* Sección de credenciales (se mantiene igual) */}
                   <div className="mb-4">
                     <h5 className="mb-3 text-warning">
                       <FaLock className="me-2" />
