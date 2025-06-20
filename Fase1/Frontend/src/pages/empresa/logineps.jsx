@@ -22,7 +22,7 @@ const LoginEmpresa = () => {
       if (email === 'e@gmail.com' && password === '123') {
         // Datos simulados de empresa para desarrollo
         const empresaData = {
-          nombre: "TechCorp Guatemala xD ñññ",
+          nombre: "TechCorp Guatemala",
           id: 1,
           email: "e@gmail.com",
         };

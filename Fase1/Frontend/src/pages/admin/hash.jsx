@@ -10,7 +10,6 @@ const [isLoading, setIsLoading] = useState(false);
 const [error, setError] = useState('');
 const navigate = useNavigate();
 
-// Contraseña encriptada esperada (SHA-256 de "Ayd1SecurePass!")
 const EXPECTED_HASH = 'a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3';
 
 const handleFileChange = (e) => {

@@ -10,13 +10,32 @@ const RegisterEmpresa = () => {
     nit: '',
     direccion: '',
     telefono: '',
-    giroNegocio: '',
+    giroNegocio: '', // Ahora será un valor seleccionado del combo box
     email: '',
     password: '',
     confirmPassword: ''
   });
   const [errors, setErrors] = useState({});
   const [success, setSuccess] = useState(false);
+
+  // Datos mapeados para el combo box (simulando respuesta de BD/API)
+  const girosNegocios = [
+    'Restaurante',
+    'Tienda de Ropa',
+    'Papelería',
+    'Farmacia',
+    'Ferretería',
+    'Supermercado',
+    'Panadería',
+    'Finanzas',
+    'Estética/Salón de Belleza',
+    'Tienda de Electrónica',
+    'Librería',
+    'Tienda de Mascotas',
+    'Centro de Copiado',
+    'Venta de Celulares',
+    'Agencia de Viajes'
+  ];
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -166,15 +185,20 @@ const RegisterEmpresa = () => {
                     </FloatingLabel>
 
                     <FloatingLabel controlId="giroNegocio" label="Giro de negocio*" className="mb-3">
-                      <Form.Control
-                        type="text"
+                      <Form.Select
                         name="giroNegocio"
-                        placeholder="Giro de negocio"
                         value={formData.giroNegocio}
                         onChange={handleChange}
                         isInvalid={!!errors.giroNegocio}
                         className="border-2"
-                      />
+                      >
+                        <option value="">Seleccione un giro</option>
+                        {girosNegocios.map((giro, index) => (
+                          <option key={index} value={giro}>
+                            {giro}
+                          </option>
+                        ))}
+                      </Form.Select>
                       <Form.Control.Feedback type="invalid">
                         {errors.giroNegocio}
                       </Form.Control.Feedback>
