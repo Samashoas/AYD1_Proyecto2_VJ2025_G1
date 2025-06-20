@@ -49,7 +49,8 @@ const mockData = {
       modalidad: 'híbrido',
       fechaPublicacion: '2025-06-10',
       estado: 'Activo',
-      aplicaciones: 15
+      aplicaciones: 15,
+      areaTrabajoId: 1
     },
     {
       id: 2,
@@ -62,8 +63,53 @@ const mockData = {
       modalidad: 'remoto',
       fechaPublicacion: '2025-06-05',
       estado: 'Finalizado',
-      aplicaciones: 8
+      aplicaciones: 8,
+      areaTrabajoId: 1
     }
+  ]
+};
+
+// Mapeo de áreas de trabajo con IDs
+const AREAS_TRABAJO = [
+  { id: 1, nombre: 'IT' },
+  { id: 2, nombre: 'FINANZAS' },
+  { id: 3, nombre: 'RECURSOS HUMANOS' },
+  { id: 4, nombre: 'VENTAS' },
+  { id: 5, nombre: 'MARKETING' },
+  { id: 6, nombre: 'OPERACIONES' },
+  { id: 7, nombre: 'LOGÍSTICA' },
+  { id: 8, nombre: 'ATENCIÓN AL CLIENTE' },
+  { id: 9, nombre: 'DESARROLLO DE SOFTWARE' },
+  { id: 10, nombre: 'ADMINISTRACIÓN' },
+  { id: 11, nombre: 'COMPRAS' },
+  { id: 12, nombre: 'SISTEMAS' },
+  { id: 13, nombre: 'LEGAL' }
+];
+
+// Mapeo de requerimientos
+const REQUERIMIENTOS = {
+  educacion: [
+    { id: 1, nombre: 'Primaria' },
+    { id: 2, nombre: 'Secundaria' },
+    { id: 3, nombre: 'Bachillerato' },
+    { id: 4, nombre: 'Universitario' }
+  ],
+  experiencia: [
+    { id: 5, nombre: '0 años de experiencia' },
+    { id: 6, nombre: '2 años de experiencia' },
+    { id: 7, nombre: '5 años de experiencia' },
+    { id: 8, nombre: '10 años de experiencia' }
+  ],
+  idiomas: [
+    { id: 9, nombre: 'Español' },
+    { id: 10, nombre: 'Inglés' },
+    { id: 11, nombre: 'Español e Inglés' }
+  ],
+  edad: [
+    { id: 12, nombre: '18-20' },
+    { id: 13, nombre: '21-30' },
+    { id: 14, nombre: '31-40' },
+    { id: 15, nombre: '41-50' }
   ]
 };
 
@@ -294,251 +340,309 @@ const ApplicationDetail = ({ application, onBack, onUpdateStatus }) => {
   );
 };
 
-const JobHistoryView = ({ jobs, onCreateJob }) => (
-  <div>
-    <div className="d-flex justify-content-between align-items-center mb-4">
-      <h2>Historial de Puestos</h2>
-      <button 
-        className="btn btn-primary d-flex align-items-center"
-        onClick={onCreateJob}
-      >
-        <Plus className="me-2" /> Nuevo Puesto
-      </button>
-    </div>
+const JobHistoryView = ({ jobs, onCreateJob }) => {
+  // Función para obtener el nombre del área por ID
+  const getAreaNameById = (id) => {
+    const area = AREAS_TRABAJO.find(a => a.id === id);
+    return area ? area.nombre : 'Desconocido';
+  };
 
-    <div className="row g-4">
-      {jobs.length > 0 ? (
-        jobs.map(job => (
-          <div key={job.id} className="col-md-6">
-            <div className="card h-100">
-              <div className="card-body">
-                <div className="d-flex justify-content-between align-items-start mb-3">
-                  <div>
-                    <h3 className="h5 mb-1">{job.nombre}</h3>
-                    <p className="text-muted mb-0">{job.empresa}</p>
-                  </div>
-                  <JobStatusBadge status={job.estado} />
-                </div>
+  return (
+    <div>
+      <div className="d-flex justify-content-between align-items-center mb-4">
+        <h2>Historial de Puestos</h2>
+        <button 
+          className="btn btn-primary d-flex align-items-center"
+          onClick={onCreateJob}
+        >
+          <Plus className="me-2" /> Nuevo Puesto
+        </button>
+      </div>
 
-                <div className="row g-2 mb-3">
-                  <div className="col-6">
-                    <small className="text-muted d-flex align-items-center">
-                      <GeoAlt className="me-2" /> {job.ubicacion}
-                    </small>
+      <div className="row g-4">
+        {jobs.length > 0 ? (
+          jobs.map(job => (
+            <div key={job.id} className="col-md-6">
+              <div className="card h-100">
+                <div className="card-body">
+                  <div className="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                      <h3 className="h5 mb-1">{job.nombre}</h3>
+                      <p className="text-muted mb-0">{job.empresa}</p>
+                    </div>
+                    <JobStatusBadge status={job.estado} />
                   </div>
-                  <div className="col-6">
-                    <small className="text-muted d-flex align-items-center">
-                      <Cash className="me-2" /> Q{job.sueldo.toLocaleString()}/mes
-                    </small>
-                  </div>
-                  <div className="col-6">
-                    <small className="text-muted d-flex align-items-center">
-                      <Clock className="me-2" /> {job.jornada}
-                    </small>
-                  </div>
-                  <div className="col-6">
-                    <small className="text-muted d-flex align-items-center">
-                      <Building className="me-2" /> {job.modalidad}
-                    </small>
-                  </div>
-                  <div className="col-6">
-                    <small className="text-muted d-flex align-items-center">
-                      <PeopleFill className="me-2" /> {job.aplicaciones} aplicaciones
-                    </small>
-                  </div>
-                  <div className="col-6">
-                    <small className="text-muted d-flex align-items-center">
-                      <Calendar className="me-2" /> {new Date(job.fechaPublicacion).toLocaleDateString('es-GT')}
-                    </small>
+
+                  <div className="row g-2 mb-3">
+                    <div className="col-6">
+                      <small className="text-muted d-flex align-items-center">
+                        <GeoAlt className="me-2" /> {job.ubicacion}
+                      </small>
+                    </div>
+                    <div className="col-6">
+                      <small className="text-muted d-flex align-items-center">
+                        <Cash className="me-2" /> Q{job.sueldo.toLocaleString()}/mes
+                      </small>
+                    </div>
+                    <div className="col-6">
+                      <small className="text-muted d-flex align-items-center">
+                        <Book className="me-2" /> {getAreaNameById(job.areaTrabajoId)}
+                      </small>
+                    </div>
+                    <div className="col-6">
+                      <small className="text-muted d-flex align-items-center">
+                        <Clock className="me-2" /> {job.jornada}
+                      </small>
+                    </div>
+                    <div className="col-6">
+                      <small className="text-muted d-flex align-items-center">
+                        <Building className="me-2" /> {job.modalidad}
+                      </small>
+                    </div>
+                    <div className="col-6">
+                      <small className="text-muted d-flex align-items-center">
+                        <PeopleFill className="me-2" /> {job.aplicaciones} aplicaciones
+                      </small>
+                    </div>
+                    <div className="col-6">
+                      <small className="text-muted d-flex align-items-center">
+                        <Calendar className="me-2" /> {new Date(job.fechaPublicacion).toLocaleDateString('es-GT')}
+                      </small>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-        ))
-      ) : (
-        <div className="col-12">
-          <div className="card">
-            <div className="card-body text-center py-5 text-muted">
-              No hay puestos de trabajo publicados
+          ))
+        ) : (
+          <div className="col-12">
+            <div className="card">
+              <div className="card-body text-center py-5 text-muted">
+                No hay puestos de trabajo publicados
+              </div>
             </div>
           </div>
-        </div>
-      )}
-    </div>
-  </div>
-);
-
-const JobForm = ({ jobForm, onJobFormChange, onSubmit, onCancel, empresaNombre }) => (
-  <div>
-    <button 
-      className="btn btn-outline-secondary mb-4 d-flex align-items-center"
-      onClick={onCancel}
-    >
-      <ArrowLeft className="me-2" /> Volver
-    </button>
-
-    <div className="card">
-      <div className="card-body">
-        <h2 className="mb-4">Publicar Nuevo Puesto</h2>
-
-        <form onSubmit={e => { e.preventDefault(); onSubmit(); }}>
-          <div className="row g-3 mb-4">
-            <div className="col-md-6">
-              <label className="form-label">Nombre del puesto *</label>
-              <input
-                type="text"
-                className="form-control"
-                name="nombre"
-                value={jobForm.nombre}
-                onChange={onJobFormChange}
-                required
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label">Ubicación física *</label>
-              <input
-                type="text"
-                className="form-control"
-                name="ubicacion"
-                value={jobForm.ubicacion}
-                onChange={onJobFormChange}
-                required
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label">Empresa *</label>
-              <input
-                type="text"
-                className="form-control"
-                name="empresa"
-                value={empresaNombre}
-                readOnly
-                required
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label">Sueldo mensual (Q) *</label>
-              <input
-                type="number"
-                className="form-control"
-                name="sueldo"
-                value={jobForm.sueldo}
-                onChange={onJobFormChange}
-                required
-              />
-            </div>
-            <div className="col-md-4">
-              <label className="form-label">Tipo de contrato *</label>
-              <select
-                className="form-select"
-                name="tipoContrato"
-                value={jobForm.tipoContrato}
-                onChange={onJobFormChange}
-                required
-              >
-                <option value="indefinido">Indefinido</option>
-                <option value="temporal">Temporal</option>
-              </select>
-            </div>
-            <div className="col-md-4">
-              <label className="form-label">Jornada laboral *</label>
-              <select
-                className="form-select"
-                name="jornada"
-                value={jobForm.jornada}
-                onChange={onJobFormChange}
-                required
-              >
-                <option value="tiempo completo">Tiempo completo</option>
-                <option value="medio tiempo">Medio tiempo</option>
-              </select>
-            </div>
-            <div className="col-md-4">
-              <label className="form-label">Modalidad *</label>
-              <select
-                className="form-select"
-                name="modalidad"
-                value={jobForm.modalidad}
-                onChange={onJobFormChange}
-                required
-              >
-                <option value="presencial">Presencial</option>
-                <option value="remoto">Remoto</option>
-                <option value="híbrido">Híbrido</option>
-              </select>
-            </div>
-            <div className="col-md-6">
-              <label className="form-label">Educación mínima</label>
-              <input
-                type="text"
-                className="form-control"
-                name="educacionMinima"
-                value={jobForm.educacionMinima}
-                onChange={onJobFormChange}
-                placeholder="Ej: Licenciatura en Ingeniería"
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label">Años de experiencia</label>
-              <input
-                type="text"
-                className="form-control"
-                name="experiencia"
-                value={jobForm.experiencia}
-                onChange={onJobFormChange}
-                placeholder="Ej: 2-3 años"
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label">Idiomas solicitados</label>
-              <input
-                type="text"
-                className="form-control"
-                name="idiomas"
-                value={jobForm.idiomas}
-                onChange={onJobFormChange}
-                placeholder="Ej: Español nativo, Inglés intermedio"
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label">Rango de edad</label>
-              <input
-                type="text"
-                className="form-control"
-                name="rangoEdad"
-                value={jobForm.rangoEdad}
-                onChange={onJobFormChange}
-                placeholder="Ej: 25-35 años"
-              />
-            </div>
-            <div className="col-12">
-              <label className="form-label">Descripción extendida *</label>
-              <textarea
-                rows={6}
-                className="form-control"
-                name="descripcion"
-                value={jobForm.descripcion}
-                onChange={onJobFormChange}
-                required
-                placeholder="Describe las responsabilidades, beneficios y cualquier información adicional relevante..."
-              />
-            </div>
-          </div>
-
-          <div className="d-flex gap-3">
-            <button type="submit" className="btn btn-primary d-flex align-items-center">
-              <Plus className="me-2" /> Publicar Puesto
-            </button>
-            <button type="button" className="btn btn-outline-secondary" onClick={onCancel}>
-              Cancelar
-            </button>
-          </div>
-        </form>
+        )}
       </div>
     </div>
-  </div>
-);
+  );
+};
+
+const JobForm = ({ jobForm, onJobFormChange, onSubmit, onCancel, empresaNombre }) => {
+  // Función para obtener el nombre del área por ID
+  const getAreaNameById = (id) => {
+    const area = AREAS_TRABAJO.find(a => a.id === id);
+    return area ? area.nombre : 'Desconocido';
+  };
+
+  return (
+    <div>
+      <button 
+        className="btn btn-outline-secondary mb-4 d-flex align-items-center"
+        onClick={onCancel}
+      >
+        <ArrowLeft className="me-2" /> Volver
+      </button>
+
+      <div className="card">
+        <div className="card-body">
+          <h2 className="mb-4">Publicar Nuevo Puesto</h2>
+
+          <form onSubmit={e => { e.preventDefault(); onSubmit(); }}>
+            <div className="row g-3 mb-4">
+              <div className="col-md-6">
+                <label className="form-label">Nombre del puesto *</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  name="nombre"
+                  value={jobForm.nombre}
+                  onChange={onJobFormChange}
+                  required
+                />
+              </div>
+              <div className="col-md-6">
+                <label className="form-label">Área de trabajo *</label>
+                <select
+                  className="form-select"
+                  name="areaTrabajoId"
+                  value={jobForm.areaTrabajoId}
+                  onChange={onJobFormChange}
+                  required
+                >
+                  <option value="">Seleccione un área</option>
+                  {AREAS_TRABAJO.map((area) => (
+                    <option key={area.id} value={area.id}>
+                      {area.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-md-6">
+                <label className="form-label">Ubicación física *</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  name="ubicacion"
+                  value={jobForm.ubicacion}
+                  onChange={onJobFormChange}
+                  required
+                />
+              </div>
+              <div className="col-md-6">
+                <label className="form-label">Empresa *</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  name="empresa"
+                  value={empresaNombre}
+                  readOnly
+                  required
+                />
+              </div>
+              <div className="col-md-6">
+                <label className="form-label">Sueldo mensual (Q) *</label>
+                <input
+                  type="number"
+                  className="form-control"
+                  name="sueldo"
+                  value={jobForm.sueldo}
+                  onChange={onJobFormChange}
+                  required
+                />
+              </div>
+              <div className="col-md-3">
+                <label className="form-label">Tipo de contrato *</label>
+                <select
+                  className="form-select"
+                  name="tipoContrato"
+                  value={jobForm.tipoContrato}
+                  onChange={onJobFormChange}
+                  required
+                >
+                  <option value="indefinido">Indefinido</option>
+                  <option value="temporal">Temporal</option>
+                </select>
+              </div>
+              <div className="col-md-3">
+                <label className="form-label">Jornada laboral *</label>
+                <select
+                  className="form-select"
+                  name="jornada"
+                  value={jobForm.jornada}
+                  onChange={onJobFormChange}
+                  required
+                >
+                  <option value="tiempo completo">Tiempo completo</option>
+                  <option value="medio tiempo">Medio tiempo</option>
+                </select>
+              </div>
+              <div className="col-md-3">
+                <label className="form-label">Modalidad *</label>
+                <select
+                  className="form-select"
+                  name="modalidad"
+                  value={jobForm.modalidad}
+                  onChange={onJobFormChange}
+                  required
+                >
+                  <option value="presencial">Presencial</option>
+                  <option value="remoto">Remoto</option>
+                  <option value="híbrido">Híbrido</option>
+                </select>
+              </div>
+              <div className="col-md-6">
+                <label className="form-label">Educación mínima</label>
+                <select
+                  className="form-select"
+                  name="educacionMinima"
+                  value={jobForm.educacionMinima}
+                  onChange={onJobFormChange}
+                >
+                  <option value="">Seleccione educación mínima</option>
+                  {REQUERIMIENTOS.educacion.map(req => (
+                    <option key={req.id} value={req.nombre}>
+                      {req.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-md-6">
+                <label className="form-label">Años de experiencia</label>
+                <select
+                  className="form-select"
+                  name="experiencia"
+                  value={jobForm.experiencia}
+                  onChange={onJobFormChange}
+                >
+                  <option value="">Seleccione años de experiencia</option>
+                  {REQUERIMIENTOS.experiencia.map(req => (
+                    <option key={req.id} value={req.nombre}>
+                      {req.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-md-6">
+                <label className="form-label">Idiomas solicitados</label>
+                <select
+                  className="form-select"
+                  name="idiomas"
+                  value={jobForm.idiomas}
+                  onChange={onJobFormChange}
+                >
+                  <option value="">Seleccione idiomas requeridos</option>
+                  {REQUERIMIENTOS.idiomas.map(req => (
+                    <option key={req.id} value={req.nombre}>
+                      {req.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-md-6">
+                <label className="form-label">Rango de edad</label>
+                <select
+                  className="form-select"
+                  name="rangoEdad"
+                  value={jobForm.rangoEdad}
+                  onChange={onJobFormChange}
+                >
+                  <option value="">Seleccione rango de edad</option>
+                  {REQUERIMIENTOS.edad.map(req => (
+                    <option key={req.id} value={req.nombre}>
+                      {req.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-12">
+                <label className="form-label">Descripción extendida *</label>
+                <textarea
+                  rows={6}
+                  className="form-control"
+                  name="descripcion"
+                  value={jobForm.descripcion}
+                  onChange={onJobFormChange}
+                  required
+                  placeholder="Describe las responsabilidades, beneficios y cualquier información adicional relevante..."
+                />
+              </div>
+            </div>
+
+            <div className="d-flex gap-3">
+              <button type="submit" className="btn btn-primary d-flex align-items-center">
+                <Plus className="me-2" /> Publicar Puesto
+              </button>
+              <button type="button" className="btn btn-outline-secondary" onClick={onCancel}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const EmpresaDashboard = () => {
   const [activeTab, setActiveTab] = useState('aplicaciones');
@@ -551,13 +655,13 @@ const EmpresaDashboard = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Obtener datos de la empresa del estado de navegación o localStorage
   const empresaData = (location.state && location.state.empresaData) || 
                      JSON.parse(localStorage.getItem('empresaData')) || 
-                     { nombre: "TechCorp Guatemala" }; // Valor por defecto
+                     { nombre: "TechCorp Guatemala" };
 
   const [jobForm, setJobForm] = useState({
     nombre: '',
+    areaTrabajoId: '',
     ubicacion: '',
     empresa: empresaData.nombre,
     sueldo: '',
@@ -588,12 +692,15 @@ const EmpresaDashboard = () => {
     }
   };
 
-  const handleCreateJob = () => {
-    if (!jobForm.nombre || !jobForm.ubicacion || !jobForm.sueldo || !jobForm.descripcion) {
-      alert('Por favor completa todos los campos obligatorios');
-      return;
-    }
+  const handleJobFormChange = (e) => {
+    const { name, value } = e.target;
+    setJobForm(prev => ({ 
+      ...prev, 
+      [name]: name === 'areaTrabajoId' || name === 'sueldo' ? parseInt(value) || '' : value 
+    }));
+  };
 
+  const handleCreateJob = () => {
     const newJob = {
       id: jobs.length + 1,
       ...jobForm,
@@ -606,6 +713,7 @@ const EmpresaDashboard = () => {
     setJobs(prev => [...prev, newJob]);
     setJobForm({
       nombre: '',
+      areaTrabajoId: '',
       ubicacion: '',
       empresa: empresaData.nombre,
       sueldo: '',
@@ -622,13 +730,7 @@ const EmpresaDashboard = () => {
     alert('Puesto de trabajo publicado exitosamente');
   };
 
-  const handleJobFormChange = (e) => {
-    const { name, value } = e.target;
-    setJobForm(prev => ({ ...prev, [name]: value }));
-  };
-
   const handleLogout = () => {
-    // Limpiar datos de autenticación
     localStorage.removeItem('empresaData');
     navigate('/logineps');
   };
