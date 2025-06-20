@@ -20,3 +20,12 @@ El Scrum Master ha realizado una evaluación del desempeño del equipo de desarr
 
 ### Kanban 3
 ![Kanban 3](./img/Kanban3.png)
+
+### Kanban 4
+![Kanban 1](./img/Kanban4.png)
+
+### Kanban 5
+![Kanban 2](./img/Kanban5.png)
+
+### Kanban 6
+![Kanban 3](./img/Kanban6.png)
