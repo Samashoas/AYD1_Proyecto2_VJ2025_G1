@@ -49,7 +49,8 @@ const mockData = {
       modalidad: 'híbrido',
       fechaPublicacion: '2025-06-10',
       estado: 'Activo',
-      aplicaciones: 15
+      aplicaciones: 15,
+      areaTrabajoId: 1
     },
     {
       id: 2,
@@ -62,10 +63,28 @@ const mockData = {
       modalidad: 'remoto',
       fechaPublicacion: '2025-06-05',
       estado: 'Finalizado',
-      aplicaciones: 8
+      aplicaciones: 8,
+      areaTrabajoId: 1
     }
   ]
 };
+
+// Mapeo de áreas de trabajo con IDs
+const AREAS_TRABAJO = [
+  { id: 1, nombre: 'IT' },
+  { id: 2, nombre: 'FINANZAS' },
+  { id: 3, nombre: 'RECURSOS HUMANOS' },
+  { id: 4, nombre: 'VENTAS' },
+  { id: 5, nombre: 'MARKETING' },
+  { id: 6, nombre: 'OPERACIONES' },
+  { id: 7, nombre: 'LOGÍSTICA' },
+  { id: 8, nombre: 'ATENCIÓN AL CLIENTE' },
+  { id: 9, nombre: 'DESARROLLO DE SOFTWARE' },
+  { id: 10, nombre: 'ADMINISTRACIÓN' },
+  { id: 11, nombre: 'COMPRAS' },
+  { id: 12, nombre: 'SISTEMAS' },
+  { id: 13, nombre: 'LEGAL' }
+];
 
 const ApplicationStatusBadge = ({ status }) => {
   const statusClasses = {
@@ -294,80 +313,93 @@ const ApplicationDetail = ({ application, onBack, onUpdateStatus }) => {
   );
 };
 
-const JobHistoryView = ({ jobs, onCreateJob }) => (
-  <div>
-    <div className="d-flex justify-content-between align-items-center mb-4">
-      <h2>Historial de Puestos</h2>
-      <button 
-        className="btn btn-primary d-flex align-items-center"
-        onClick={onCreateJob}
-      >
-        <Plus className="me-2" /> Nuevo Puesto
-      </button>
-    </div>
+const JobHistoryView = ({ jobs, onCreateJob }) => {
+  // Función para obtener el nombre del área por ID
+  const getAreaNameById = (id) => {
+    const area = AREAS_TRABAJO.find(a => a.id === id);
+    return area ? area.nombre : 'Desconocido';
+  };
 
-    <div className="row g-4">
-      {jobs.length > 0 ? (
-        jobs.map(job => (
-          <div key={job.id} className="col-md-6">
-            <div className="card h-100">
-              <div className="card-body">
-                <div className="d-flex justify-content-between align-items-start mb-3">
-                  <div>
-                    <h3 className="h5 mb-1">{job.nombre}</h3>
-                    <p className="text-muted mb-0">{job.empresa}</p>
-                  </div>
-                  <JobStatusBadge status={job.estado} />
-                </div>
+  return (
+    <div>
+      <div className="d-flex justify-content-between align-items-center mb-4">
+        <h2>Historial de Puestos</h2>
+        <button 
+          className="btn btn-primary d-flex align-items-center"
+          onClick={onCreateJob}
+        >
+          <Plus className="me-2" /> Nuevo Puesto
+        </button>
+      </div>
 
-                <div className="row g-2 mb-3">
-                  <div className="col-6">
-                    <small className="text-muted d-flex align-items-center">
-                      <GeoAlt className="me-2" /> {job.ubicacion}
-                    </small>
+      <div className="row g-4">
+        {jobs.length > 0 ? (
+          jobs.map(job => (
+            <div key={job.id} className="col-md-6">
+              <div className="card h-100">
+                <div className="card-body">
+                  <div className="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                      <h3 className="h5 mb-1">{job.nombre}</h3>
+                      <p className="text-muted mb-0">{job.empresa}</p>
+                    </div>
+                    <JobStatusBadge status={job.estado} />
                   </div>
-                  <div className="col-6">
-                    <small className="text-muted d-flex align-items-center">
-                      <Cash className="me-2" /> Q{job.sueldo.toLocaleString()}/mes
-                    </small>
-                  </div>
-                  <div className="col-6">
-                    <small className="text-muted d-flex align-items-center">
-                      <Clock className="me-2" /> {job.jornada}
-                    </small>
-                  </div>
-                  <div className="col-6">
-                    <small className="text-muted d-flex align-items-center">
-                      <Building className="me-2" /> {job.modalidad}
-                    </small>
-                  </div>
-                  <div className="col-6">
-                    <small className="text-muted d-flex align-items-center">
-                      <PeopleFill className="me-2" /> {job.aplicaciones} aplicaciones
-                    </small>
-                  </div>
-                  <div className="col-6">
-                    <small className="text-muted d-flex align-items-center">
-                      <Calendar className="me-2" /> {new Date(job.fechaPublicacion).toLocaleDateString('es-GT')}
-                    </small>
+
+                  <div className="row g-2 mb-3">
+                    <div className="col-6">
+                      <small className="text-muted d-flex align-items-center">
+                        <GeoAlt className="me-2" /> {job.ubicacion}
+                      </small>
+                    </div>
+                    <div className="col-6">
+                      <small className="text-muted d-flex align-items-center">
+                        <Cash className="me-2" /> Q{job.sueldo.toLocaleString()}/mes
+                      </small>
+                    </div>
+                    <div className="col-6">
+                      <small className="text-muted d-flex align-items-center">
+                        <Book className="me-2" /> {getAreaNameById(job.areaTrabajoId)}
+                      </small>
+                    </div>
+                    <div className="col-6">
+                      <small className="text-muted d-flex align-items-center">
+                        <Clock className="me-2" /> {job.jornada}
+                      </small>
+                    </div>
+                    <div className="col-6">
+                      <small className="text-muted d-flex align-items-center">
+                        <Building className="me-2" /> {job.modalidad}
+                      </small>
+                    </div>
+                    <div className="col-6">
+                      <small className="text-muted d-flex align-items-center">
+                        <PeopleFill className="me-2" /> {job.aplicaciones} aplicaciones
+                      </small>
+                    </div>
+                    <div className="col-6">
+                      <small className="text-muted d-flex align-items-center">
+                        <Calendar className="me-2" /> {new Date(job.fechaPublicacion).toLocaleDateString('es-GT')}
+                      </small>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-        ))
-      ) : (
-        <div className="col-12">
-          <div className="card">
-            <div className="card-body text-center py-5 text-muted">
-              No hay puestos de trabajo publicados
+          ))
+        ) : (
+          <div className="col-12">
+            <div className="card">
+              <div className="card-body text-center py-5 text-muted">
+                No hay puestos de trabajo publicados
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const JobForm = ({ jobForm, onJobFormChange, onSubmit, onCancel, empresaNombre }) => (
   <div>
@@ -394,6 +426,23 @@ const JobForm = ({ jobForm, onJobFormChange, onSubmit, onCancel, empresaNombre }
                 onChange={onJobFormChange}
                 required
               />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label">Área de trabajo *</label>
+              <select
+                className="form-select"
+                name="areaTrabajoId"
+                value={jobForm.areaTrabajoId}
+                onChange={onJobFormChange}
+                required
+              >
+                <option value="">Seleccione un área</option>
+                {AREAS_TRABAJO.map((area) => (
+                  <option key={area.id} value={area.id}>
+                    {area.nombre}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="col-md-6">
               <label className="form-label">Ubicación física *</label>
@@ -428,7 +477,7 @@ const JobForm = ({ jobForm, onJobFormChange, onSubmit, onCancel, empresaNombre }
                 required
               />
             </div>
-            <div className="col-md-4">
+            <div className="col-md-3">
               <label className="form-label">Tipo de contrato *</label>
               <select
                 className="form-select"
@@ -441,7 +490,7 @@ const JobForm = ({ jobForm, onJobFormChange, onSubmit, onCancel, empresaNombre }
                 <option value="temporal">Temporal</option>
               </select>
             </div>
-            <div className="col-md-4">
+            <div className="col-md-3">
               <label className="form-label">Jornada laboral *</label>
               <select
                 className="form-select"
@@ -454,7 +503,7 @@ const JobForm = ({ jobForm, onJobFormChange, onSubmit, onCancel, empresaNombre }
                 <option value="medio tiempo">Medio tiempo</option>
               </select>
             </div>
-            <div className="col-md-4">
+            <div className="col-md-3">
               <label className="form-label">Modalidad *</label>
               <select
                 className="form-select"
@@ -551,13 +600,13 @@ const EmpresaDashboard = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Obtener datos de la empresa del estado de navegación o localStorage
   const empresaData = (location.state && location.state.empresaData) || 
                      JSON.parse(localStorage.getItem('empresaData')) || 
-                     { nombre: "TechCorp Guatemala" }; // Valor por defecto
+                     { nombre: "TechCorp Guatemala" };
 
   const [jobForm, setJobForm] = useState({
     nombre: '',
+    areaTrabajoId: '',
     ubicacion: '',
     empresa: empresaData.nombre,
     sueldo: '',
@@ -588,12 +637,15 @@ const EmpresaDashboard = () => {
     }
   };
 
-  const handleCreateJob = () => {
-    if (!jobForm.nombre || !jobForm.ubicacion || !jobForm.sueldo || !jobForm.descripcion) {
-      alert('Por favor completa todos los campos obligatorios');
-      return;
-    }
+  const handleJobFormChange = (e) => {
+    const { name, value } = e.target;
+    setJobForm(prev => ({ 
+      ...prev, 
+      [name]: name === 'areaTrabajoId' || name === 'sueldo' ? parseInt(value) || '' : value 
+    }));
+  };
 
+  const handleCreateJob = () => {
     const newJob = {
       id: jobs.length + 1,
       ...jobForm,
@@ -606,6 +658,7 @@ const EmpresaDashboard = () => {
     setJobs(prev => [...prev, newJob]);
     setJobForm({
       nombre: '',
+      areaTrabajoId: '',
       ubicacion: '',
       empresa: empresaData.nombre,
       sueldo: '',
@@ -622,13 +675,7 @@ const EmpresaDashboard = () => {
     alert('Puesto de trabajo publicado exitosamente');
   };
 
-  const handleJobFormChange = (e) => {
-    const { name, value } = e.target;
-    setJobForm(prev => ({ ...prev, [name]: value }));
-  };
-
   const handleLogout = () => {
-    // Limpiar datos de autenticación
     localStorage.removeItem('empresaData');
     navigate('/logineps');
   };
