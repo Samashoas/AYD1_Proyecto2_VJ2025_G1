@@ -1623,6 +1623,331 @@ def obtener_aplicaciones_recibidas(empresa_data):
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
+# 1. Endpoint para ver CV (automáticamente marca como visto)
+@app.route('/api/empresa/aplicacion/<int:aplicacion_id>/cv', methods=['GET'])
+@empresa_required
+def ver_cv_aplicante(empresa_data, aplicacion_id):
+    try:
+        empresa_id = empresa_data['empresa_id']
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que la aplicación pertenece a un empleo de esta empresa
+            query_verificar = """
+                SELECT 
+                    ae.id,
+                    ae.cv_aplicante,
+                    ae.EstadoCV,
+                    ae.EstadoAplicacion,
+                    CONCAT(u.nombre, ' ', u.apellido) as nombre_completo,
+                    e.nombre_puesto,
+                    emp.nombre as nombre_empresa,
+                    iu.correo as correo_aplicante
+                FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                JOIN USUARIOS u ON ae.id_aplicante = u.id
+                JOIN INFO_USUARIOS iu ON u.id_InfoUsuario = iu.id
+                WHERE ae.id = %s AND emp.id = %s
+            """
+            
+            cursor.execute(query_verificar, (aplicacion_id, empresa_id))
+            aplicacion_info = cursor.fetchone()
+            if not aplicacion_info:
+                return jsonify({"error": "Aplicación no encontrada o no autorizada"}), 404
+            
+            cv_base64 = aplicacion_info[1]
+            estado_cv_actual = aplicacion_info[2]
+            
+            # Si el CV no ha sido visto, marcarlo como visto automáticamente
+            if estado_cv_actual == 'no visto':
+                cursor.execute("""
+                    UPDATE APLICACION_EMPLEO 
+                    SET EstadoCV = 'visto'
+                    WHERE id = %s
+                """, (aplicacion_id,))
+                conn.commit()
+                estado_cv_nuevo = 'visto'
+            else:
+                estado_cv_nuevo = estado_cv_actual
+            
+            return jsonify({
+                "message": "CV obtenido exitosamente",
+                "aplicacion": {
+                    "id": aplicacion_info[0],
+                    "nombre_aplicante": aplicacion_info[4],
+                    "puesto": aplicacion_info[5],
+                    "empresa": aplicacion_info[6],
+                    "correo_aplicante": aplicacion_info[7],
+                    "estado_cv": estado_cv_nuevo,
+                    "estado_aplicacion": aplicacion_info[3],
+                    "cv_base64": str(cv_base64),
+                    "accion_realizada": "CV marcado como visto" if estado_cv_actual == 'no visto' else "CV ya había sido visto anteriormente"
+                }
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+@app.route('/api/empresa/aplicacion/<int:aplicacion_id>/finalista', methods=['PUT'])
+@empresa_required
+def marcar_como_finalista(empresa_data, aplicacion_id):
+    """Marcar aplicación como finalista"""
+    try:
+        empresa_id = empresa_data['empresa_id']
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que la aplicación pertenece a la empresa y obtener info
+            query_verificar = """
+                SELECT 
+                    ae.id,
+                    ae.EstadoAplicacion,
+                    CONCAT(u.nombre, ' ', u.apellido) as nombre_completo,
+                    e.nombre_puesto,
+                    iu.correo
+                FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                JOIN USUARIOS u ON ae.id_aplicante = u.id
+                JOIN INFO_USUARIOS iu ON u.id_InfoUsuario = iu.id
+                WHERE ae.id = %s AND emp.id = %s
+            """
+            
+            cursor.execute(query_verificar, (aplicacion_id, empresa_id))
+            aplicacion_info = cursor.fetchone()
+            
+            if not aplicacion_info:
+                return jsonify({"error": "Aplicación no encontrada o no autorizada"}), 404
+            
+            estado_actual = aplicacion_info[1]
+            
+            # Verificar que el estado permita cambiar a finalista
+            if estado_actual in ['cancelado', 'Finalizado']:
+                return jsonify({
+                    "error": f"No se puede marcar como finalista una aplicación que está '{estado_actual}'"
+                }), 400
+            
+            if estado_actual == 'finalista':
+                return jsonify({
+                    "message": "El aplicante ya está marcado como finalista",
+                    "aplicacion": {
+                        "id": aplicacion_info[0],
+                        "nombre_aplicante": aplicacion_info[2],
+                        "puesto": aplicacion_info[3],
+                        "correo": aplicacion_info[4],
+                        "estado_actual": estado_actual
+                    }
+                }), 200
+            
+            # Actualizar estado a finalista
+            cursor.execute("""
+                UPDATE APLICACION_EMPLEO 
+                SET EstadoAplicacion = 'finalista'
+                WHERE id = %s
+            """, (aplicacion_id,))
+            
+            if cursor.rowcount == 0:
+                return jsonify({"error": "No se pudo actualizar el estado"}), 500
+            
+            conn.commit()
+            
+            return jsonify({
+                "message": "Aplicante marcado como finalista exitosamente",
+                "aplicacion": {
+                    "id": aplicacion_info[0],
+                    "nombre_aplicante": aplicacion_info[2],
+                    "puesto": aplicacion_info[3],
+                    "correo": aplicacion_info[4],
+                    "estado_anterior": estado_actual,
+                    "estado_actual": "finalista"
+                }
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# 3. Endpoint para marcar aplicante como no apto (finalizado)
+@app.route('/api/empresa/aplicacion/<int:aplicacion_id>/finalizar', methods=['PUT'])
+@empresa_required
+def marcar_proceso_finalizado(empresa_data, aplicacion_id):
+    try:
+        empresa_id = empresa_data['empresa_id']
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que la aplicación pertenece a la empresa y obtener info
+            query_verificar = """
+                SELECT 
+                    ae.id,
+                    ae.EstadoAplicacion,
+                    CONCAT(u.nombre, ' ', u.apellido) as nombre_completo,
+                    e.nombre_puesto,
+                    iu.correo
+                FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                JOIN USUARIOS u ON ae.id_aplicante = u.id
+                JOIN INFO_USUARIOS iu ON u.id_InfoUsuario = iu.id
+                WHERE ae.id = %s AND emp.id = %s
+            """
+            
+            cursor.execute(query_verificar, (aplicacion_id, empresa_id))
+            aplicacion_info = cursor.fetchone()
+            if not aplicacion_info:
+                return jsonify({"error": "Aplicación no encontrada o no autorizada"}), 404
+            
+            estado_actual = aplicacion_info[1]
+            
+            # Verificar que el estado permita finalizar
+            if estado_actual == 'cancelado':
+                return jsonify({
+                    "error": "No se puede finalizar una aplicación que fue cancelada por el aplicante"
+                }), 400
+            
+            if estado_actual == 'Finalizado':
+                return jsonify({
+                    "message": "El proceso ya había sido finalizado anteriormente",
+                    "aplicacion": {
+                        "id": aplicacion_info[0],
+                        "nombre_aplicante": aplicacion_info[2],
+                        "puesto": aplicacion_info[3],
+                        "correo": aplicacion_info[4],
+                        "estado_actual": estado_actual
+                    }
+                }), 200
+            
+            # Actualizar estado a finalizado
+            cursor.execute("""
+                UPDATE APLICACION_EMPLEO 
+                SET EstadoAplicacion = 'Finalizado'
+                WHERE id = %s
+            """, (aplicacion_id,))
+            
+            if cursor.rowcount == 0:
+                return jsonify({"error": "No se pudo actualizar el estado"}), 500
+            
+            conn.commit()
+            
+            return jsonify({
+                "message": "Proceso finalizado exitosamente - Aplicante marcado como no apto",
+                "aplicacion": {
+                    "id": aplicacion_info[0],
+                    "nombre_aplicante": aplicacion_info[2],
+                    "puesto": aplicacion_info[3],
+                    "correo": aplicacion_info[4],
+                    "estado_anterior": estado_actual,
+                    "estado_actual": "Finalizado"
+                }
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Endpoint adicional: Obtener detalles completos de una aplicación
+@app.route('/api/empresa/aplicacion/<int:aplicacion_id>/detalles', methods=['GET'])
+@empresa_required
+def obtener_detalles_aplicacion(empresa_data, aplicacion_id):
+    """Obtener detalles completos de una aplicación sin mostrar el CV"""
+    try:
+        empresa_id = empresa_data['empresa_id']
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Query para obtener detalles completos
+            query = """
+                SELECT 
+                    ae.id as aplicacion_id,
+                    ae.FechaAplicacion,
+                    ae.EstadoCV,
+                    ae.EstadoAplicacion,
+                    CONCAT(u.nombre, ' ', u.apellido) as nombre_completo,
+                    iu.correo,
+                    iu.telefono,
+                    u.cui,
+                    u.genero,
+                    u.direccion,
+                    u.fecha_nacimiento,
+                    e.nombre_puesto,
+                    e.sueldo,
+                    e.descripccion as descripcion_puesto,
+                    emp.nombre as nombre_empresa
+                FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                JOIN USUARIOS u ON ae.id_aplicante = u.id
+                JOIN INFO_USUARIOS iu ON u.id_InfoUsuario = iu.id
+                WHERE ae.id = %s AND emp.id = %s
+            """
+            
+            cursor.execute(query, (aplicacion_id, empresa_id))
+            aplicacion = cursor.fetchone()
+            if not aplicacion:
+                return jsonify({"error": "Aplicación no encontrada o no autorizada"}), 404
+            
+            # Formatear fecha
+            fecha_aplicacion = aplicacion[1]
+            if isinstance(fecha_aplicacion, datetime):
+                fecha_str = fecha_aplicacion.strftime('%Y-%m-%d %H:%M:%S')
+            else:
+                fecha_str = str(fecha_aplicacion)
+            
+            detalles = {
+                "aplicacion_id": aplicacion[0],
+                "fecha_aplicacion": fecha_str,
+                "estados": {
+                    "cv": aplicacion[2],
+                    "aplicacion": aplicacion[3]
+                },
+                "aplicante": {
+                    "nombre_completo": aplicacion[4],
+                    "correo": aplicacion[5],
+                    "telefono": aplicacion[6],
+                    "cui": aplicacion[7],
+                    "genero": aplicacion[8],
+                    "direccion": aplicacion[9]
+                },
+                "puesto": {
+                    "nombre": aplicacion[11],
+                    "sueldo": float(aplicacion[12]),
+                    "descripcion": aplicacion[13]
+                },
+                "empresa": aplicacion[14]
+            }
+            
+            return jsonify({
+                "message": "Detalles de aplicación obtenidos exitosamente",
+                "aplicacion": detalles
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
 # ---------- Endpoints extras ----------
 @app.route('/api/state', methods=['GET'])
