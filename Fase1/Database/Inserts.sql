@@ -36,7 +36,7 @@ VALUES
 ('Secundaria'),
 ('Bachillerato'),
 ('Universitario'),
-('0'),
+('0 años de experiencia'),
 ('2 años de experiencia'),
 ('5 años de experiencia'),
 ('10 años de experiencia'),
