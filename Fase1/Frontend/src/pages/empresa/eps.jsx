@@ -652,13 +652,9 @@ const EmpresaDashboard = () => {
   const [showJobForm, setShowJobForm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('todos');
+  const [empresaData, setEmpresaData] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
-
-  const empresaData = (location.state && location.state.empresaData) || 
-                     JSON.parse(localStorage.getItem('empresaData')) || 
-                     { nombre: "TechCorp Guatemala????" };
-
   const [jobForm, setJobForm] = useState({
     nombre: '',
     areaTrabajoId: '',
@@ -674,6 +670,26 @@ const EmpresaDashboard = () => {
     idiomas: '',
     rangoEdad: ''
   });
+
+  useEffect(() => {
+    const token = localStorage.getItem('empresa_token');
+    const empresa = localStorage.getItem('empresa_data');
+    if (!token || !empresa) {
+      navigate('/logineps');
+      return;
+    }
+    
+    try {
+      setEmpresaData(JSON.parse(empresa));
+    } catch (error) {
+      console.error('Error parsing empresa data:', error);
+      navigate('/logineps');
+    }
+  }, [navigate]);
+
+  if (!empresaData) {
+    return <div>Cargando...</div>;
+  }
 
   const updateApplicationStatus = (id, newStatus) => {
     setApplications(prev => 

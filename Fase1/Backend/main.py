@@ -1093,80 +1093,46 @@ def publicar_empleo(empresa_data):
         required_fields = ['nombre_puesto', 'sueldo', 'descripcion', 'id_tipo_contrato', 'id_jornada_laboral', 'id_modalidad_trabajo', 'id_area_trabajo', 'requerimientos']
         if not data or not all(key in data for key in required_fields):
             return jsonify({"error": "Todos los campos son requeridos"}), 400
+            
         if not isinstance(data['sueldo'], (int, float)) or data['sueldo'] <= 0:
             return jsonify({"error": "El sueldo debe ser un número positivo"}), 400
+            
         if not isinstance(data['requerimientos'], list) or len(data['requerimientos']) == 0:
             return jsonify({"error": "Debe especificar al menos un requerimiento"}), 400
         
+        empresa_id = empresa_data['empresa_id']
+        requerimientos_str = ','.join(map(str, data['requerimientos']))
         conn = db.engine.raw_connection()
         cursor = conn.cursor()
         try:
-            empresa_id = empresa_data['empresa_id']
-            cursor.execute("""
-                SELECT direccion FROM EMPRESA 
-                WHERE id = %s AND estado = TRUE AND aceptado = TRUE
-            """, (empresa_id,))
-            
-            empresa_result = cursor.fetchone()
-            if not empresa_result:
-                return jsonify({"error": "Empresa no encontrada o no autorizada"}), 403
-            direccion_empresa = empresa_result[0]  # Esta será la ubicación física
-            catalogos_validar = [
-                ('TIPO_CONTRATO', data['id_tipo_contrato']),
-                ('JORNADA_LABORAL', data['id_jornada_laboral']),
-                ('MODALIDAD_TRABAJO', data['id_modalidad_trabajo']),
-                ('AREA_TRABAJO', data['id_area_trabajo'])
-            ]
-            
-            for tabla, id_valor in catalogos_validar:
-                cursor.execute(f"SELECT COUNT(*) FROM {tabla} WHERE id = %s", (id_valor,))
-                if cursor.fetchone()[0] == 0:
-                    return jsonify({"error": f"ID inválido para {tabla}"}), 400
-            
-            # Validar requerimientos
-            for req_id in data['requerimientos']:
-                cursor.execute("SELECT COUNT(*) FROM REQUERIMIENTOS WHERE id = %s", (req_id,))
-                if cursor.fetchone()[0] == 0:
-                    return jsonify({"error": f"Requerimiento con ID {req_id} no existe"}), 400
-            
-            insert_empleo = """
-                INSERT INTO EMPLEO (
-                    nombre_puesto, sueldo, descripccion,
-                    id_TipoContrato, id_JornadaLaboral, id_ModalidadTrabajo,
-                    id_Empresa, id_AreaTrabajo
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            """
-            
-            cursor.execute(insert_empleo, (
+            cursor.callproc('sp_register_new_job', [
                 data['nombre_puesto'],
                 float(data['sueldo']),
                 data['descripcion'],
-                data['id_tipo_contrato'],
-                data['id_jornada_laboral'],
-                data['id_modalidad_trabajo'],
+                int(data['id_tipo_contrato']),
+                int(data['id_jornada_laboral']),
+                int(data['id_modalidad_trabajo']),
                 empresa_id,
-                data['id_area_trabajo']
-            ))
-            
-            empleo_id = cursor.lastrowid
-            for req_id in data['requerimientos']:
-                cursor.execute(
-                    "INSERT INTO EMPLEO_REQUERIMINETO (id_empleo, id_requerimiento) VALUES (%s, %s)",
-                    (empleo_id, req_id)
-                )
+                int(data['id_area_trabajo']),
+                requerimientos_str
+            ])
             conn.commit()
             
             return jsonify({
                 "message": "Puesto de trabajo publicado exitosamente",
-                "empleo_id": empleo_id,
-                "nombre_puesto": data['nombre_puesto'],
-                "ubicacion_fisica": direccion_empresa,  # Mostrar la dirección de la empresa
-                "empresa_id": empresa_id
+                "puesto": {
+                    "nombre": data['nombre_puesto'],
+                    "sueldo": data['sueldo'],
+                    "empresa_id": empresa_id
+                }
             }), 201
             
         except Exception as e:
             conn.rollback()
-            return jsonify({'error': f'Error al publicar empleo: {str(e)}'}), 400
+            error_msg = str(e)
+            if "no existe" in error_msg.lower():
+                return jsonify({"error": f"Datos inválidos: {error_msg}"}), 400
+            return jsonify({"error": f"Error al publicar empleo: {error_msg}"}), 500
             
         finally:
             cursor.close()
@@ -1174,14 +1140,13 @@ def publicar_empleo(empresa_data):
             
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
-
-# Endpoint para obtener el historial de empleos publicados por la empresa (CORREGIDO)
+    
+# Endpoint para obtener el historial de empleos publicados por la empresa
 @app.route('/api/empresa/empleos/historial', methods=['GET'])
 @empresa_required
 def obtener_historial_empleos(empresa_data):
     try:
         empresa_id = empresa_data['empresa_id']
-        
         conn = db.engine.raw_connection()
         cursor = conn.cursor()
         
@@ -1190,25 +1155,33 @@ def obtener_historial_empleos(empresa_data):
                 SELECT 
                     e.id,
                     e.nombre_puesto,
-                    emp.direccion as ubicacion_fisica,
                     e.sueldo,
-                    e.descripccion as descripcion,
+                    e.descripccion,
                     tc.contrato as tipo_contrato,
                     jl.jornada as jornada_laboral,
                     mt.modalidad as modalidad_trabajo,
                     at.area_trabajo,
-                    emp.nombre as nombre_empresa,
-                    COUNT(ae.id) as total_aplicaciones
+                    emp.nombre as empresa_nombre,
+                    emp.direccion as ubicacion,
+                    COUNT(DISTINCT ae.id) as total_aplicaciones,
+                    GROUP_CONCAT(DISTINCT r.requerimiento SEPARATOR ', ') as requerimientos,
+                    CASE 
+                        WHEN COUNT(DISTINCT ae.id) = 0 THEN 'Sin aplicaciones'
+                        WHEN SUM(CASE WHEN ae.EstadoAplicacion = 'finalista' THEN 1 ELSE 0 END) > 0 THEN 'Finalistas seleccionados'
+                        WHEN SUM(CASE WHEN ae.EstadoAplicacion = 'Finalizado' THEN 1 ELSE 0 END) = COUNT(DISTINCT ae.id) THEN 'Proceso finalizado'
+                        ELSE 'En proceso'
+                    END as estado_proceso
                 FROM EMPLEO e
                 JOIN TIPO_CONTRATO tc ON e.id_TipoContrato = tc.id
                 JOIN JORNADA_LABORAL jl ON e.id_JornadaLaboral = jl.id
                 JOIN MODALIDAD_TRABAJO mt ON e.id_ModalidadTrabajo = mt.id
                 JOIN AREA_TRABAJO at ON e.id_AreaTrabajo = at.id
                 JOIN EMPRESA emp ON e.id_Empresa = emp.id
-                LEFT JOIN APLICACION_EMPLEO ae ON e.id = ae.id_puesto
+                LEFT JOIN EMPLEO_REQUERIMINETO er ON e.id = er.id_empleo
+                LEFT JOIN REQUERIMIENTOS r ON er.id_requerimiento = r.id
+                LEFT JOIN APLICACION_EMPLEO ae ON er.id = ae.id_puesto AND ae.EstadoAplicacion != 'cancelado'
                 WHERE e.id_Empresa = %s
-                GROUP BY e.id, e.nombre_puesto, emp.direccion, e.sueldo, e.descripccion,
-                         tc.contrato, jl.jornada, mt.modalidad, at.area_trabajo, emp.nombre
+                GROUP BY e.id, e.nombre_puesto, e.sueldo, e.descripccion, tc.contrato, jl.jornada, mt.modalidad, at.area_trabajo, emp.nombre, emp.direccion
                 ORDER BY e.id DESC
             """
             
@@ -1217,35 +1190,24 @@ def obtener_historial_empleos(empresa_data):
             
             empleos_list = []
             for empleo in empleos:
-                empleo_id = empleo[0]
-                
-                # Obtener requerimientos para este empleo
-                cursor.execute("""
-                    SELECT r.id, r.requerimiento 
-                    FROM REQUERIMIENTOS r
-                    JOIN EMPLEO_REQUERIMINETO er ON r.id = er.id_requerimiento
-                    WHERE er.id_empleo = %s
-                """, (empleo_id,))
-                
-                requerimientos = [{'id': req[0], 'nombre': req[1]} for req in cursor.fetchall()]
-                
                 empleos_list.append({
                     "id": empleo[0],
                     "nombre_puesto": empleo[1],
-                    "ubicacion_fisica": empleo[2],  # Dirección de la empresa
-                    "sueldo": float(empleo[3]),
-                    "descripcion": empleo[4],
-                    "tipo_contrato": empleo[5],
-                    "jornada_laboral": empleo[6],
-                    "modalidad_trabajo": empleo[7],
-                    "area_trabajo": empleo[8],
-                    "nombre_empresa": empleo[9],
+                    "sueldo": float(empleo[2]),
+                    "descripcion": empleo[3],
+                    "tipo_contrato": empleo[4],
+                    "jornada_laboral": empleo[5],
+                    "modalidad_trabajo": empleo[6],
+                    "area_trabajo": empleo[7],
+                    "empresa_nombre": empleo[8],
+                    "ubicacion": empleo[9],
                     "total_aplicaciones": empleo[10],
-                    "requerimientos": requerimientos
+                    "requerimientos": empleo[11] if empleo[11] else "Sin requerimientos",
+                    "estado": empleo[12]
                 })
             
             return jsonify({
-                "message": "Historial de empleos obtenido exitosamente",
+                "message": "Historial obtenido exitosamente",
                 "total": len(empleos_list),
                 "empleos": empleos_list
             }), 200
