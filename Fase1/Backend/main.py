@@ -763,6 +763,237 @@ def dar_baja_usuario(current_user, usuario_id):
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
+# 1. Histograma: Top 3 empresas con más empleos publicados
+@app.route('/api/admin/reportes/empresas-mas-empleos', methods=['GET'])
+@admin_required
+def reporte_empresas_mas_empleos(admin_data):
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        try:
+            query = """
+                SELECT 
+                    emp.nombre as empresa,
+                    COUNT(e.id) as total_empleos,
+                    emp.id as empresa_id,
+                    gn.tipo_negocio
+                FROM EMPRESA emp
+                LEFT JOIN EMPLEO e ON emp.id = e.id_Empresa
+                JOIN GIRO_NEGOCIO gn ON emp.id_GiroNegocio = gn.id
+                WHERE emp.estado = TRUE AND emp.aceptado = TRUE
+                GROUP BY emp.id, emp.nombre, gn.tipo_negocio
+                ORDER BY total_empleos DESC
+                LIMIT 3
+            """
+            
+            cursor.execute(query)
+            resultados = cursor.fetchall()
+            datos_grafico = []
+            for resultado in resultados:
+                datos_grafico.append({
+                    "empresa": resultado[0],
+                    "total_empleos": resultado[1],
+                    "empresa_id": resultado[2],
+                    "giro_negocio": resultado[3]
+                })
+            
+            return jsonify({
+                "titulo": "Top 3 Empresas con Más Empleos Publicados",
+                "tipo_grafico": "histograma",
+                "datos": datos_grafico,
+                "total_empresas_evaluadas": len(datos_grafico)
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+@app.route('/api/admin/reportes/areas-mas-buscadas', methods=['GET'])
+@admin_required
+def reporte_areas_mas_buscadas(admin_data):
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            query = """
+                SELECT 
+                    at.area_trabajo,
+                    COUNT(ae.id) as total_aplicaciones,
+                    at.id as area_id,
+                    COUNT(DISTINCT e.id) as empleos_disponibles
+                FROM AREA_TRABAJO at
+                JOIN EMPLEO e ON at.id = e.id_AreaTrabajo
+                JOIN EMPLEO_REQUERIMINETO er ON e.id = er.id_empleo
+                JOIN APLICACION_EMPLEO ae ON er.id = ae.id_puesto
+                WHERE ae.EstadoAplicacion != 'cancelado'
+                GROUP BY at.id, at.area_trabajo
+                ORDER BY total_aplicaciones DESC
+                LIMIT 5
+            """
+            
+            cursor.execute(query)
+            resultados = cursor.fetchall()
+            datos_grafico = []
+            for resultado in resultados:
+                datos_grafico.append({
+                    "area_trabajo": resultado[0],
+                    "total_aplicaciones": resultado[1],
+                    "area_id": resultado[2],
+                    "empleos_disponibles": resultado[3]
+                })
+            
+            return jsonify({
+                "titulo": "Top 5 Áreas de Trabajo Más Buscadas",
+                "tipo_grafico": "histograma",
+                "datos": datos_grafico,
+                "descripcion": "Basado en el número de aplicaciones recibidas"
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# 3. Gráfica de pie: Empresas aprobadas vs no aprobadas
+@app.route('/api/admin/reportes/estado-empresas', methods=['GET'])
+@admin_required
+def reporte_estado_empresas(admin_data):
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Contar empresas aprobadas
+            cursor.execute("""
+                SELECT COUNT(*) FROM EMPRESA 
+                WHERE estado = TRUE AND aceptado = TRUE
+            """)
+            empresas_aprobadas = cursor.fetchone()[0]
+            
+            # Contar empresas pendientes
+            cursor.execute("""
+                SELECT COUNT(*) FROM EMPRESA 
+                WHERE estado = TRUE AND aceptado = FALSE
+            """)
+            empresas_pendientes = cursor.fetchone()[0]
+            
+            # Contar empresas rechazadas/inactivas
+            cursor.execute("""
+                SELECT COUNT(*) FROM EMPRESA 
+                WHERE estado = FALSE
+            """)
+            empresas_inactivas = cursor.fetchone()[0]
+            
+            total_empresas = empresas_aprobadas + empresas_pendientes + empresas_inactivas
+            
+            datos_grafico = [
+                {
+                    "estado": "Aprobadas",
+                    "cantidad": empresas_aprobadas,
+                    "porcentaje": round((empresas_aprobadas / total_empresas * 100) if total_empresas > 0 else 0, 2),
+                    "color": "#28a745"
+                },
+                {
+                    "estado": "Pendientes",
+                    "cantidad": empresas_pendientes,
+                    "porcentaje": round((empresas_pendientes / total_empresas * 100) if total_empresas > 0 else 0, 2),
+                    "color": "#ffc107"
+                },
+                {
+                    "estado": "Inactivas/Rechazadas",
+                    "cantidad": empresas_inactivas,
+                    "porcentaje": round((empresas_inactivas / total_empresas * 100) if total_empresas > 0 else 0, 2),
+                    "color": "#dc3545"
+                }
+            ]
+            
+            return jsonify({
+                "titulo": "Estado de las Empresas en el Sistema",
+                "tipo_grafico": "pie",
+                "datos": datos_grafico,
+                "total_empresas": total_empresas,
+                "resumen": {
+                    "aprobadas": empresas_aprobadas,
+                    "pendientes": empresas_pendientes,
+                    "inactivas": empresas_inactivas
+                }
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# 4. Histograma: Top 3 empleos con más aplicaciones
+@app.route('/api/admin/reportes/empleos-mas-aplicaciones', methods=['GET'])
+@admin_required
+def reporte_empleos_mas_aplicaciones(admin_data):
+    """Obtener los 3 empleos con más aplicaciones recibidas"""
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            query = """
+                SELECT 
+                    e.nombre_puesto,
+                    emp.nombre as empresa,
+                    COUNT(ae.id) as total_aplicaciones,
+                    e.sueldo,
+                    at.area_trabajo,
+                    tc.contrato as tipo_contrato,
+                    e.id as empleo_id
+                FROM EMPLEO e
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                JOIN AREA_TRABAJO at ON e.id_AreaTrabajo = at.id
+                JOIN TIPO_CONTRATO tc ON e.id_TipoContrato = tc.id
+                JOIN EMPLEO_REQUERIMINETO er ON e.id = er.id_empleo
+                JOIN APLICACION_EMPLEO ae ON er.id = ae.id_puesto
+                WHERE emp.estado = TRUE 
+                    AND emp.aceptado = TRUE 
+                    AND ae.EstadoAplicacion != 'cancelado'
+                GROUP BY e.id, e.nombre_puesto, emp.nombre, e.sueldo, at.area_trabajo, tc.contrato
+                ORDER BY total_aplicaciones DESC
+                LIMIT 3
+            """
+            
+            cursor.execute(query)
+            resultados = cursor.fetchall()
+            
+            datos_grafico = []
+            for resultado in resultados:
+                datos_grafico.append({
+                    "nombre_puesto": resultado[0],
+                    "empresa": resultado[1],
+                    "total_aplicaciones": resultado[2],
+                    "sueldo": float(resultado[3]),
+                    "area_trabajo": resultado[4],
+                    "tipo_contrato": resultado[5],
+                    "empleo_id": resultado[6]
+                })
+            
+            return jsonify({
+                "titulo": "Top 3 Empleos con Más Aplicaciones",
+                "tipo_grafico": "histograma",
+                "datos": datos_grafico,
+                "descripcion": "Empleos más populares entre los usuarios"
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
 # ---------- Endpoints de empresa Parte 1 ----------
 # Decorator para verificar que sea una empresa autenticada
 def empresa_required(f):

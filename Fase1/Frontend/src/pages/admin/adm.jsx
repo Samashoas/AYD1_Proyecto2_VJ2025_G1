@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PeopleFill, Building, CheckCircle, XCircle, List, FileEarmarkBarGraph, Gear, BoxArrowRight, Envelope, Telephone, GeoAlt, Briefcase, PersonX, PersonCheck, ExclamationTriangle } from 'react-bootstrap-icons';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { empresasApi, usuariosApi } from '../../services/adminApi';
-import { Modal, Button as BootstrapButton, Spinner, Alert } from 'react-bootstrap';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { empresasApi, usuariosApi, reportesApi } from '../../services/adminApi';
+import { Modal, Button as BootstrapButton, Spinner, Alert, Card, Row, Col } from 'react-bootstrap';
+
 
 const ActionButton = ({ icon: Icon, label, variant = 'primary', onClick, disabled = false }) => (
   <button 
@@ -248,22 +249,254 @@ const UsuariosView = ({ usuarios, onDarDeBaja, loading, error }) => (
   </div>
 );
 
-const ReportesView = ({ reportes }) => (
-  <div className="card mb-4">
-    <div className="card-header bg-white">
-      <h3 className="mb-0 d-flex align-items-center">
-        <FileEarmarkBarGraph className="me-2" /> Reportes
-      </h3>
+const ReportesView = ({ adminToken }) => {
+  const [reportes, setReportes] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (adminToken) {
+      cargarReportes();
+    }
+  }, [adminToken]);
+
+  const cargarReportes = async () => {
+    setLoading(true);
+    setError('');
+    
+    try {
+      const [
+        empresasMasEmpleos,
+        areasMasBuscadas,
+        estadoEmpresas,
+        empleosMasAplicaciones
+      ] = await Promise.all([
+        reportesApi.getEmpresasMasEmpleos(adminToken),
+        reportesApi.getAreasMasBuscadas(adminToken),
+        reportesApi.getEstadoEmpresas(adminToken),
+        reportesApi.getEmpleosMasAplicaciones(adminToken)
+      ]);
+
+      setReportes({
+        empresasMasEmpleos,
+        areasMasBuscadas,
+        estadoEmpresas,
+        empleosMasAplicaciones
+      });
+    } catch (err) {
+      setError(err.message || 'Error al cargar reportes');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const CustomTooltip = ({ active, payload, label }) => {
+    if (active && payload && payload.length) {
+      return (
+        <div className="bg-white p-3 border rounded shadow">
+          <p className="fw-bold">{label}</p>
+          {payload.map((entry, index) => (
+            <p key={index} style={{color: entry.color}}>
+              {`${entry.dataKey}: ${entry.value}`}
+            </p>
+          ))}
+        </div>
+      );
+    }
+    return null;
+  };
+
+  if (loading) {
+    return (
+      <Card>
+        <Card.Header>
+          <h3 className="mb-0 d-flex align-items-center">
+            <FileEarmarkBarGraph className="me-2" /> Reportes del Sistema
+          </h3>
+        </Card.Header>
+        <Card.Body className="text-center py-5">
+          <Spinner animation="border" role="status">
+            <span className="visually-hidden">Cargando reportes...</span>
+          </Spinner>
+          <p className="mt-3">Generando reportes...</p>
+        </Card.Body>
+      </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card>
+        <Card.Header>
+          <h3 className="mb-0 d-flex align-items-center">
+            <FileEarmarkBarGraph className="me-2" /> Reportes del Sistema
+          </h3>
+        </Card.Header>
+        <Card.Body>
+          <Alert variant="danger">
+            <strong>Error:</strong> {error}
+            <div className="mt-2">
+              <BootstrapButton variant="outline-danger" size="sm" onClick={cargarReportes}>
+                Reintentar
+              </BootstrapButton>
+            </div>
+          </Alert>
+        </Card.Body>
+      </Card>
+    );
+  }
+
+  return (
+    <div>
+      <Card className="mb-4">
+        <Card.Header className="bg-primary text-white">
+          <h3 className="mb-0 d-flex align-items-center">
+            <FileEarmarkBarGraph className="me-2" /> Reportes del Sistema
+            <BootstrapButton 
+              variant="outline-light" 
+              size="sm" 
+              className="ms-auto"
+              onClick={cargarReportes}
+            >
+              Actualizar
+            </BootstrapButton>
+          </h3>
+        </Card.Header>
+      </Card>
+
+      <Row>
+        {/* Top 3 Empresas con más empleos */}
+        <Col md={6} className="mb-4">
+          <Card>
+            <Card.Header>
+              <h5 className="mb-0">Top 3 Empresas con Más Empleos</h5>
+            </Card.Header>
+            <Card.Body>
+              {reportes.empresasMasEmpleos?.datos?.length > 0 ? (
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={reportes.empresasMasEmpleos.datos}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis 
+                      dataKey="empresa" 
+                      angle={-45}
+                      textAnchor="end"
+                      height={80}
+                    />
+                    <YAxis />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Bar dataKey="total_empleos" fill="#0d6efd" />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="text-center py-4 text-muted">
+                  No hay datos disponibles
+                </div>
+              )}
+            </Card.Body>
+          </Card>
+        </Col>
+
+        {/* Estado de Empresas */}
+        <Col md={6} className="mb-4">
+          <Card>
+            <Card.Header>
+              <h5 className="mb-0">Estado de las Empresas</h5>
+            </Card.Header>
+            <Card.Body>
+              {reportes.estadoEmpresas?.datos?.length > 0 ? (
+                <ResponsiveContainer width="100%" height={300}>
+                  <PieChart>
+                    <Pie
+                      data={reportes.estadoEmpresas.datos}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={({ estado, porcentaje }) => `${estado}: ${porcentaje}%`}
+                      outerRadius={80}
+                      fill="#8884d8"
+                      dataKey="cantidad"
+                    >
+                      {reportes.estadoEmpresas.datos.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="text-center py-4 text-muted">
+                  No hay datos disponibles
+                </div>
+              )}
+            </Card.Body>
+          </Card>
+        </Col>
+
+        {/* Áreas más buscadas */}
+        <Col md={6} className="mb-4">
+          <Card>
+            <Card.Header>
+              <h5 className="mb-0">Áreas de Trabajo Más Buscadas</h5>
+            </Card.Header>
+            <Card.Body>
+              {reportes.areasMasBuscadas?.datos?.length > 0 ? (
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={reportes.areasMasBuscadas.datos}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis 
+                      dataKey="area_trabajo" 
+                      angle={-45}
+                      textAnchor="end"
+                      height={80}
+                    />
+                    <YAxis />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Bar dataKey="total_aplicaciones" fill="#c9a084" />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="text-center py-4 text-muted">
+                  No hay datos disponibles
+                </div>
+              )}
+            </Card.Body>
+          </Card>
+        </Col>
+
+        {/* Top empleos con más aplicaciones */}
+        <Col md={6} className="mb-4">
+          <Card>
+            <Card.Header>
+              <h5 className="mb-0">Top 3 Empleos con Más Aplicaciones</h5>
+            </Card.Header>
+            <Card.Body>
+              {reportes.empleosMasAplicaciones?.datos?.length > 0 ? (
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={reportes.empleosMasAplicaciones.datos}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis 
+                      dataKey="nombre_puesto" 
+                      angle={-45}
+                      textAnchor="end"
+                      height={80}
+                    />
+                    <YAxis />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Bar dataKey="total_aplicaciones" fill="#ce324c" />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="text-center py-4 text-muted">
+                  No hay datos disponibles
+                </div>
+              )}
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
     </div>
-    <div className="card-body">
-      <div className="text-center py-5">
-        <FileEarmarkBarGraph size={48} className="text-muted mb-3" />
-        <h5 className="text-muted">Reportes en Desarrollo</h5>
-        <p className="text-muted">Esta funcionalidad estará disponible próximamente</p>
-      </div>
-    </div>
-  </div>
-);
+  );
+};
 
 // Componente principal
 const AdminDashboard = () => {
@@ -502,7 +735,7 @@ const AdminDashboard = () => {
         )}
         
         {activeTab === 'reportes' && (
-          <ReportesView reportes={{}} />
+          <ReportesView adminToken={adminToken} />
         )}
       </main>
 
