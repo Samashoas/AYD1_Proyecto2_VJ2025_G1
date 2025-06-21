@@ -9,7 +9,7 @@ import Usr from './pages/usuario/usr';
 import RegisterUsuario from './pages/usuario/registerusr';  
 import RegistrarEmpresa from './pages/empresa/registereps'; 
 import Eps from './pages/empresa/eps'; 
-import PublicarPuesto from './pages/empresa/PublicarPuesto'; // AGREGAR ESTA LÍNEA
+import PublicarPuesto from './pages/empresa/PublicarPuesto'; // VERIFICAR IMPORTACIÓN
 import Adm from './pages/admin/adm'; 
 import Haxd from './pages/admin/hash';
 
@@ -17,10 +17,10 @@ function App() {
   const [rol, setRol] = useState('guest');
   const location = useLocation();
 
-  // Rutas donde la NavBar debe estar oculta
+  // Rutas donde la NavBar debe estar oculta - CORREGIR RUTA
   const hideNavbarPaths = [
     '/empresa/eps',
-    '/empresa/PublicarPuesto', // AGREGAR ESTA LÍNEA
+    '/empresa/publicar-puesto', // CAMBIAR ESTA LÍNEA (era '/empresa/PublicarPuesto')
     '/usuario/usr',
     '/admin/adm',
   ];
@@ -40,7 +40,7 @@ function App() {
         <Route path="/usuario/registerusr" element={<RegisterUsuario />} />
         <Route path="/empresa/registereps" element={<RegistrarEmpresa />} />
         <Route path="/empresa/eps" element={<Eps />} />
-        <Route path="/empresa/PublicarPuesto" element={<PublicarPuesto />} />
+        <Route path="/empresa/publicar-puesto" element={<PublicarPuesto />} /> {/* CORREGIR RUTA */}
         <Route path="/admin/adm" element={<Adm />} />
         <Route path="/admin/hash" element={<Haxd />} />
       </Routes>

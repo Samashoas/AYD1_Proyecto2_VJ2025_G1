@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Container, Row, Col, Card, Form, Button, Alert, Spinner, Badge } from 'react-bootstrap';
-import { ArrowLeft, Building, Cash, FileEarmarkText, Plus, InfoCircle } from 'react-bootstrap-icons';
+import { ArrowLeft, Plus, Building, Cash, FileEarmarkText, InfoCircle } from 'react-bootstrap-icons';
 import { empleosEmpresaApi } from '../../services/empresaApi';
 
 // Mapeo estático basado en los inserts de la base de datos
@@ -11,7 +11,7 @@ const CATALOGOS_ESTATICOS = {
     { id: 2, contrato: 'temporal' }
   ],
   jornadas_laborales: [
-    { id: 1, jornada: 'timpo completo' }, // Corregido: era 'timpo completo'
+    { id: 1, jornada: 'tiempo completo' }, // CORREGIDO: era 'timpo completo'
     { id: 2, jornada: 'medio tiempo' }
   ],
   modalidades_trabajo: [
@@ -101,20 +101,34 @@ const PublicarPuesto = () => {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
+  
+  if (type === 'checkbox') {
+    const numValue = parseInt(value);
     
-    if (type === 'checkbox') {
-      // Manejar checkboxes para requerimientos
-      const requerimientoId = parseInt(value);
-      setFormData(prev => ({
+    console.log('Checkbox cambio:', {
+      name,
+      value,
+      numValue,
+      checked,
+      requerimientosActuales: formData.requerimientos
+    });
+    
+    setFormData(prev => {
+      const nuevosRequerimientos = checked 
+        ? [...prev.requerimientos, numValue]
+        : prev.requerimientos.filter(req => req !== numValue);
+      
+      console.log('Nuevos requerimientos:', nuevosRequerimientos);
+      
+      return {
         ...prev,
-        requerimientos: checked 
-          ? [...prev.requerimientos, requerimientoId]
-          : prev.requerimientos.filter(req => req !== requerimientoId)
-      }));
+        requerimientos: nuevosRequerimientos
+      };
+      });
     } else {
       setFormData(prev => ({
         ...prev,
-        [name]: value
+        [name]: name.includes('id_') ? (value ? parseInt(value) : '') : value
       }));
     }
     
@@ -158,9 +172,15 @@ const PublicarPuesto = () => {
       newErrors.id_area_trabajo = 'Seleccione un área de trabajo';
     }
     
-    if (formData.requerimientos.length === 0) {
-      newErrors.requerimientos = 'Seleccione al menos un requerimiento';
+    // CORRECCIÓN: Validación mejorada de requerimientos
+    if (!Array.isArray(formData.requerimientos) || formData.requerimientos.length === 0) {
+      newErrors.requerimientos = 'Debe seleccionar al menos un requerimiento';
     }
+    
+    console.log('Validación de requerimientos:');
+    console.log('- Es array:', Array.isArray(formData.requerimientos));
+    console.log('- Longitud:', formData.requerimientos?.length);
+    console.log('- Contenido:', formData.requerimientos);
     
     return newErrors;
   };
@@ -172,7 +192,6 @@ const PublicarPuesto = () => {
     const newErrors = validateForm();
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
-      console.log('Errores de validación:', newErrors);
       return;
     }
     
@@ -180,7 +199,6 @@ const PublicarPuesto = () => {
       setIsLoading(true);
       setErrors({});
       
-      // Preparar datos para enviar (tal como espera el endpoint)
       const dataToSend = {
         nombre_puesto: formData.nombre_puesto,
         sueldo: parseFloat(formData.sueldo),
@@ -194,17 +212,16 @@ const PublicarPuesto = () => {
       
       console.log('Datos a enviar:', dataToSend);
       
-      const response = await empleosEmpresaApi.publicarEmpleo(dataToSend);
-      console.log('Respuesta del servidor:', response);
-      
+      await empleosEmpresaApi.publicarEmpleo(dataToSend);
+    
       setSuccess(true);
       setTimeout(() => {
         navigate('/empresa/eps');
       }, 2000);
       
     } catch (error) {
-      console.error('Error al publicar puesto:', error);
-      setErrors({ general: error.message || 'Error al publicar el puesto' });
+      console.error('Error al publicar empleo:', error);
+      setErrors({ general: error.message || 'Error al publicar el empleo' });
     } finally {
       setIsLoading(false);
     }
@@ -472,7 +489,7 @@ const PublicarPuesto = () => {
                   </Col>
                 </Row>
 
-                {/* Requerimientos organizados por categoría */}
+                {/* Requerimientos */}
                 <Row className="mb-4">
                   <Col>
                     <Form.Group className="mb-3">
@@ -491,7 +508,7 @@ const PublicarPuesto = () => {
                         </Alert>
                       )}
 
-                      {/* Mostrar requerimientos por categoría */}
+                      {/* Requerimientos por categoría */}
                       {Object.entries(requerimientosPorCategoria).map(([categoria, reqs]) => (
                         <Card key={categoria} className="mb-3">
                           <Card.Header className="bg-light">
@@ -518,7 +535,7 @@ const PublicarPuesto = () => {
                         </Card>
                       ))}
                       
-                      {/* Mostrar requerimientos seleccionados */}
+                      {/* Resumen de requerimientos seleccionados */}
                       {formData.requerimientos.length > 0 && (
                         <Card className="mt-3 bg-success bg-opacity-10">
                           <Card.Body>
@@ -528,11 +545,11 @@ const PublicarPuesto = () => {
                             <div className="d-flex flex-wrap gap-2">
                               {formData.requerimientos.map(reqId => {
                                 const req = catalogos.requerimientos.find(r => r.id === reqId);
-                                return req ? (
-                                  <Badge key={reqId} bg="success" className="p-2">
-                                    <strong>{req.categoria}:</strong> {req.requerimiento}
+                                return (
+                                  <Badge key={reqId} bg="success">
+                                    {req?.requerimiento}
                                   </Badge>
-                                ) : null;
+                                );
                               })}
                             </div>
                           </Card.Body>

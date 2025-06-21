@@ -24,21 +24,36 @@ const getAuthHeaders = () => {
 
 // Servicios de autenticación y registro para usuarios
 export const usuarioAuth = {
-  // Registro de usuario
   registrar: async (formData) => {
+    // Asegurar que enviamos los datos en el formato correcto
+    const userData = {
+      nombre: formData.nombre,
+      apellido: formData.apellido,
+      cui: formData.cui,
+      genero: formData.genero,
+      direccion: formData.direccion,
+      telefono: formData.telefono,
+      fechaNacimiento: formData.fechaNacimiento,
+      correo: formData.correo,
+      password: formData.password || formData.passw  // Aceptar ambos
+    };
+
     const response = await fetch(`${API_BASE_URL}/registro/usuario`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(formData)
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(userData)
     });
     return handleResponse(response);
   },
 
-  // Login de usuario
   login: async (correo, passw) => {
     const response = await fetch(`${API_BASE_URL}/login/usuario`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json'
+      },
       body: JSON.stringify({ correo, passw })
     });
     return handleResponse(response);
@@ -72,7 +87,7 @@ export const empleosUsuarioApi = {
   },
 
   // Obtener detalles completos de un empleo
-  obtenerDetalle: async (empleoId) => {
+  obtenerDetalleEmpleo: async (empleoId) => {
     const response = await fetch(`${API_BASE_URL}/usuario/empleo/${empleoId}/detalle`, {
       headers: getAuthHeaders()
     });
@@ -89,14 +104,43 @@ export const empleosUsuarioApi = {
     return handleResponse(response);
   },
 
-  // Convertir PDF a base64
+  // Convertir PDF a base64 directamente en el frontend
   convertirPdfABase64: async (archivo) => {
-    const formData = new FormData();
-    formData.append('file', archivo);
-    
-    const response = await fetch(`${API_BASE_URL}/utils/pdf-to-base64`, {
-      method: 'POST',
-      body: formData
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      
+      reader.onload = function(event) {
+        try {
+          // Obtener el resultado como base64
+          const base64String = event.target.result;
+          
+          // Remover el prefijo "data:application/pdf;base64," si existe
+          const base64Content = base64String.includes(',') 
+            ? base64String.split(',')[1] 
+            : base64String;
+          
+          resolve({
+            base64_content: base64Content,
+            filename: archivo.name,
+            size_bytes: archivo.size
+          });
+        } catch (error) {
+          reject(new Error('Error al convertir PDF a base64: ' + error.message));
+        }
+      };
+      
+      reader.onerror = function() {
+        reject(new Error('Error al leer el archivo PDF'));
+      };
+      
+      // Leer el archivo como base64
+      reader.readAsDataURL(archivo);
+    });
+  },
+  
+  verificarAplicacionExistente: async (empleoId) => {
+    const response = await fetch(`${API_BASE_URL}/usuario/empleo/${empleoId}/verificar-aplicacion`, {
+      headers: getAuthHeaders()
     });
     return handleResponse(response);
   }

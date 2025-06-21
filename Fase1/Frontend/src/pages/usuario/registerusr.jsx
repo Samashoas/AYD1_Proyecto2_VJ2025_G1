@@ -63,20 +63,27 @@ const RegisterUsuario = () => {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!validateForm()) return;
-    setIsLoading(true);
-    setErrors({});
-    try {
-      const response = await usuarioApi.registrar(formData);
-      setSuccess(true);
-      setTimeout(() => navigate('/loginusr'), 3000);
-    } catch (err) {
-      setErrors({ general: err.message });
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  e.preventDefault();
+  if (!validateForm()) return;
+  setIsLoading(true);
+  setErrors({});
+  try {
+    // Enviar con el nombre de campo correcto
+    const dataToSend = {
+      ...formData,
+      passw: formData.password,  // El backend espera 'passw'
+      fechaNacimiento: formData.fechaNacimiento  // Mantener consistencia
+    };
+    
+    const response = await usuarioApi.registrar(dataToSend);
+    setSuccess(true);
+    setTimeout(() => navigate('/loginusr'), 3000);
+  } catch (err) {
+    setErrors({ general: err.message });
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   if (success) {
     return (

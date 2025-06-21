@@ -140,11 +140,11 @@ export const empleosEmpresaApi = {
 },
 
   // Publicar nuevo empleo
-  publicarEmpleo: async (datosEmpleo) => {
+  publicarEmpleo: async (formData) => {
     const response = await fetch(`${API_BASE_URL}/empresa/empleo/publicar`, {
       method: 'POST',
       headers: getAuthHeaders(),
-      body: JSON.stringify(datosEmpleo)
+      body: JSON.stringify(formData)
     });
     return handleResponse(response);
   },
@@ -160,44 +160,70 @@ export const empleosEmpresaApi = {
 
 // Servicios de aplicaciones
 export const aplicacionesEmpresaApi = {
-  // Obtener todas las aplicaciones recibidas
-  obtenerAplicaciones: async () => {
+  // Obtener aplicaciones recibidas por la empresa
+  obtenerAplicaciones: async (token) => {
     const response = await fetch(`${API_BASE_URL}/empresa/aplicaciones`, {
-      headers: getAuthHeaders()
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      }
     });
     return handleResponse(response);
   },
 
-  // Ver CV y marcarlo automáticamente como visto
-  verCV: async (aplicacionId) => {
+  // Ver CV de aplicante (marca automáticamente como visto)
+  verCV: async (token, aplicacionId) => {
     const response = await fetch(`${API_BASE_URL}/empresa/aplicacion/${aplicacionId}/cv`, {
-      headers: getAuthHeaders()
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
     });
     return handleResponse(response);
   },
 
-  // Marcar aplicante como finalista
-  marcarFinalista: async (aplicacionId) => {
+  descargarCV: async (token, aplicacionId) => {
+    const response = await fetch(`${API_BASE_URL}/empresa/aplicacion/${aplicacionId}/cv/download`, {
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    });
+    
+    if (!response.ok) {
+      throw new Error('Error al descargar CV');
+    }
+    
+    return response.blob(); // Retorna blob para descarga
+  },
+
+  obtenerDetallesAplicacion: async (token, aplicacionId) => {
+    const response = await fetch(`${API_BASE_URL}/empresa/aplicacion/${aplicacionId}/detalles`, {
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    });
+    return handleResponse(response);
+  },
+
+  // Marcar aplicación como finalista
+  marcarFinalista: async (token, aplicacionId) => {
     const response = await fetch(`${API_BASE_URL}/empresa/aplicacion/${aplicacionId}/finalista`, {
       method: 'PUT',
-      headers: getAuthHeaders()
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      }
     });
     return handleResponse(response);
   },
 
-  // Finalizar proceso (marcar como no apto)
-  finalizarProceso: async (aplicacionId) => {
+  // Marcar proceso como finalizado
+  finalizarProceso: async (token, aplicacionId) => {
     const response = await fetch(`${API_BASE_URL}/empresa/aplicacion/${aplicacionId}/finalizar`, {
       method: 'PUT',
-      headers: getAuthHeaders()
-    });
-    return handleResponse(response);
-  },
-
-  // Obtener detalles completos de una aplicación
-  obtenerDetalles: async (aplicacionId) => {
-    const response = await fetch(`${API_BASE_URL}/empresa/aplicacion/${aplicacionId}/detalles`, {
-      headers: getAuthHeaders()
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      }
     });
     return handleResponse(response);
   }

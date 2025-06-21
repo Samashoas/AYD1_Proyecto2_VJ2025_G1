@@ -1,8 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Container, Card, Row, Col, Spinner, Badge, Button, Form, InputGroup, Modal, Alert, Tab, Tabs, Table } from 'react-bootstrap';
-import { FaSearch, FaMapMarkerAlt, FaMoneyBillWave, FaClock, FaStar, FaFilter, FaFileUpload, FaEye, FaTrash, FaBuilding, FaGraduationCap, FaLanguage, FaBirthdayCake, FaCalendarAlt, FaSignOutAlt } from 'react-icons/fa';
-import { usuarioApi } from '../../services/usrApi';
+import { 
+  Container, Row, Col, Card, Form, Button, Alert, Spinner, Badge, 
+  Tabs, Tab, Table, Modal, InputGroup 
+} from 'react-bootstrap';
+import { 
+  FaSignOutAlt, FaSearch, FaMapMarkerAlt, FaFilter, FaBuilding, 
+  FaMoneyBillWave, FaClock, FaFileUpload, FaCalendarAlt, FaTrash 
+} from 'react-icons/fa';
+import { usuarioApi, empleosUsuarioApi, aplicacionesUsuarioApi } from '../../services/usrApi';
+
 
 const Usr = () => {
   const navigate = useNavigate();
@@ -14,7 +21,8 @@ const Usr = () => {
   const [filtroUbicacion, setFiltroUbicacion] = useState('');
   const [filtroArea, setFiltroArea] = useState('');
   const [activeTab, setActiveTab] = useState('buscar');
-  
+  const [aplicacionesExistentes, setAplicacionesExistentes] = useState(new Set());
+
   // Estados para el modal de aplicación
   const [showModal, setShowModal] = useState(false);
   const [trabajoSeleccionado, setTrabajoSeleccionado] = useState(null);
@@ -48,14 +56,15 @@ const Usr = () => {
 
   // Filtros combinados
   const trabajosFiltrados = trabajos.filter(trabajo => {
-    const coincideBusqueda = trabajo.nombre_puesto.toLowerCase().includes(busqueda.toLowerCase()) || 
-                           trabajo.empresa.toLowerCase().includes(busqueda.toLowerCase());
-    const coincideUbicacion = filtroUbicacion === '' || 
-                            trabajo.direccion_empresa?.toLowerCase().includes(filtroUbicacion.toLowerCase());
-    const coincideArea = filtroArea === '' || filtroArea === 'todas' ||
-                        trabajo.area_trabajo === areas.find(a => a.id == filtroArea)?.nombre;
-    return coincideBusqueda && coincideUbicacion && coincideArea;
-  });
+  const coincideBusqueda = busqueda === '' || 
+                          trabajo.nombre_puesto.toLowerCase().includes(busqueda.toLowerCase()) ||
+                          trabajo.empresa.toLowerCase().includes(busqueda.toLowerCase());
+  const coincideUbicacion = filtroUbicacion === '' || 
+                          trabajo.ubicacion?.toLowerCase().includes(filtroUbicacion.toLowerCase());
+  const coincideArea = filtroArea === '' || filtroArea === 'todas' ||
+                      trabajo.area_trabajo === areas.find(a => a.id == filtroArea)?.nombre;
+  return coincideBusqueda && coincideUbicacion && coincideArea;
+});
 
   // Cargar datos iniciales
   useEffect(() => {
@@ -119,14 +128,26 @@ const Usr = () => {
 
   // Manejar clic en "Ver detalles y postularse"
   const handleVerDetalles = async (trabajo) => {
-    try {
-      const response = await usuarioApi.obtenerDetalleEmpleo(trabajo.id);
-      setTrabajoSeleccionado(response.empleo);
-      setShowModal(true);
-    } catch (err) {
-      alert('Error al cargar detalles del empleo: ' + err.message);
-    }
-  };
+  try {
+    console.log('Verificando aplicación para empleo ID:', trabajo.id);
+    
+    // Verificar si ya aplicó a este empleo específico
+    const response = await empleosUsuarioApi.verificarAplicacionExistente(trabajo.id);
+    console.log('Respuesta verificación:', response);
+    
+    const detalleResponse = await empleosUsuarioApi.obtenerDetalleEmpleo(trabajo.id);
+    console.log('Detalles del empleo:', detalleResponse);
+    
+    setTrabajoSeleccionado({
+      ...detalleResponse.empleo,
+      ya_aplico: response.ya_aplico
+    });
+    setShowModal(true);
+  } catch (err) {
+    console.error('Error al cargar detalles del empleo:', err);
+    alert('Error al cargar detalles del empleo: ' + err.message);
+  }
+};
 
   // Manejar cambio de archivo CV
   const handleArchivoChange = (e) => {
@@ -139,41 +160,60 @@ const Usr = () => {
     }
   };
 
-  // Manejar aplicación a empleo
   const handleAplicar = async () => {
-    if (!archivoCV) {
-      alert('Por favor seleccione su CV en formato PDF');
+  if (!archivoCV) {
+    alert('Por favor seleccione su CV en formato PDF');
+    return;
+  }
+
+  // Verificar nuevamente si ya aplicó a este empleo específico
+  try {
+    const verificacion = await empleosUsuarioApi.verificarAplicacionExistente(trabajoSeleccionado.id);
+    if (verificacion.ya_aplico) {
+      alert('Ya has aplicado a este empleo específico');
       return;
     }
+  } catch (err) {
+    console.error('Error verificando aplicación:', err);
+  }
 
-    try {
-      setEnviandoAplicacion(true);
-      
-      // Convertir PDF a base64
-      const pdfResponse = await usuarioApi.convertirPdfABase64(archivoCV);
-      
-      // Enviar aplicación
-      await usuarioApi.aplicarEmpleo(trabajoSeleccionado.id, pdfResponse.base64_content);
-      
-      setAplicacionExitosa(true);
-      
-      setTimeout(() => {
-        setShowModal(false);
-        setAplicacionExitosa(false);
-        setArchivoCV(null);
-        setTrabajoSeleccionado(null);
-        // Recargar aplicaciones si estamos en ese tab
-        if (activeTab === 'aplicaciones') {
-          cargarAplicaciones();
-        }
-      }, 2000);
-      
-    } catch (err) {
-      alert('Error al enviar aplicación: ' + err.message);
-    } finally {
-      setEnviandoAplicacion(false);
-    }
-  };
+  try {
+    setEnviandoAplicacion(true);
+    
+    console.log('Convirtiendo PDF a base64...');
+    const pdfResponse = await empleosUsuarioApi.convertirPdfABase64(archivoCV);
+    console.log('PDF convertido exitosamente');
+    
+    console.log('Enviando aplicación al empleo ID:', trabajoSeleccionado.id);
+    await empleosUsuarioApi.aplicarEmpleo(trabajoSeleccionado.id, pdfResponse.base64_content);
+    console.log('Aplicación enviada exitosamente');
+    
+    setAplicacionExitosa(true);
+    
+    // Actualizar el estado del trabajo seleccionado
+    setTrabajoSeleccionado(prev => ({
+      ...prev,
+      ya_aplico: true
+    }));
+    
+    setTimeout(() => {
+      setShowModal(false);
+      setAplicacionExitosa(false);
+      setArchivoCV(null);
+      setTrabajoSeleccionado(null);
+      // Recargar aplicaciones si estamos en ese tab
+      if (activeTab === 'aplicaciones') {
+        cargarAplicaciones();
+      }
+    }, 2000);
+    
+  } catch (err) {
+    console.error('Error detallado:', err);
+    alert('Error al enviar aplicación: ' + err.message);
+  } finally {
+    setEnviandoAplicacion(false);
+  }
+};
 
   // Manejar eliminación de aplicación
   const handleEliminarAplicacion = (aplicacion) => {
@@ -216,6 +256,16 @@ const Usr = () => {
       currency: 'GTQ'
     }).format(sueldo);
   };
+
+  const verificarAplicacionExistente = async (empleoId) => {
+    try {
+      const response = await usuarioApi.verificarAplicacionExistente(empleoId);
+      return response.ya_aplico;
+    } catch (err) {
+      console.error('Error verificando aplicación:', err);
+      return false;
+    }
+  };  
 
   return (
     <Container className="my-4">
@@ -267,18 +317,17 @@ const Usr = () => {
                   />
                 </InputGroup>
               </Col>
-              <Col md={3}>
-                <InputGroup className="mb-3">
-                  <InputGroup.Text>
-                    <FaFilter />
-                  </InputGroup.Text>
-                  <Form.Select
-                    value={filtroArea}
+              <Col md={4}>
+                <InputGroup>
+                  <Form.Select 
+                    value={filtroArea} 
                     onChange={(e) => setFiltroArea(e.target.value)}
                   >
                     <option value="">Todas las áreas</option>
-                    {areas.map((area) => (
-                      <option key={area.id} value={area.id}>{area.nombre}</option>
+                    {areas.map(area => (
+                      <option key={area.id} value={area.id}>
+                        {area.nombre}
+                      </option>
                     ))}
                   </Form.Select>
                   <Button variant="outline-primary" onClick={buscarPorArea}>
@@ -336,32 +385,34 @@ const Usr = () => {
               <Row xs={1} md={2} lg={3} className="g-4">
                 {trabajosFiltrados.map((trabajo) => (
                   <Col key={trabajo.id}>
-                    <Card className="h-100 shadow-sm border-0 hover-effect">
-                      <Card.Body className="position-relative">
-                        
-                        <Card.Title className="mt-3">{trabajo.nombre_puesto}</Card.Title>
-                        <Card.Subtitle className="mb-3 text-primary">
-                          {trabajo.empresa}
-                        </Card.Subtitle>
-                        
-                        <div className="d-flex align-items-center mb-2 text-muted">
-                          <FaMapMarkerAlt className="me-2" />
-                          <small>{trabajo.area_trabajo}</small>
-                        </div>
-                        
-                        <div className="d-flex align-items-center mb-2 text-success">
-                          <FaMoneyBillWave className="me-2" />
-                          <strong>{formatearSalario(trabajo.sueldo)}</strong>
+                    <Card className="h-100 shadow-sm border-0">
+                      <Card.Body className="d-flex flex-column">
+                        <div className="mb-3">
+                          <h5 className="card-title text-primary fw-bold mb-1">
+                            {trabajo.nombre_puesto}
+                          </h5>
+                          <p className="text-muted mb-1">
+                            <FaBuilding className="me-2" />
+                            {trabajo.empresa}
+                          </p>
+                          <p className="text-muted mb-1">
+                            <FaMapMarkerAlt className="me-2" />
+                            {trabajo.ubicacion}
+                          </p>
+                          <p className="text-success fw-bold mb-2">
+                            <FaMoneyBillWave className="me-2" />
+                            {formatearSalario(trabajo.sueldo)}
+                          </p>
                         </div>
                         
                         <div className="mb-3">
-                          <Badge bg="light" text="dark" className="me-1 mb-1">
-                            {trabajo.tipo_contrato}
+                          <Badge bg="primary" className="me-1 mb-1">
+                            {trabajo.area_trabajo}
                           </Badge>
-                          <Badge bg="light" text="dark" className="me-1 mb-1">
+                          <Badge bg="info" className="me-1 mb-1">
                             {trabajo.jornada_laboral}
                           </Badge>
-                          <Badge bg="light" text="dark" className="me-1 mb-1">
+                          <Badge bg="secondary" className="me-1 mb-1">
                             {trabajo.modalidad_trabajo}
                           </Badge>
                         </div>
@@ -498,48 +549,56 @@ const Usr = () => {
                   <strong>¡Aplicación enviada exitosamente!</strong> Tu CV ha sido enviado a la empresa.
                 </Alert>
               )}
+
+              {trabajoSeleccionado.ya_aplico && !aplicacionExitosa && (
+                <Alert variant="info">
+                  <strong>Ya aplicaste a este empleo</strong> Puedes ver el estado en la sección "Mis Aplicaciones"
+                </Alert>
+              )}
               
               <Row>
                 <Col md={8}>
-                  <h3>{trabajoSeleccionado.nombre_puesto}</h3>
-                  <h5 className="text-primary mb-3">{trabajoSeleccionado.empresa}</h5>
-                  
-                  <Row className="mb-3">
-                    <Col sm={6}>
-                      <div className="mb-2">
-                        <FaMapMarkerAlt className="me-2 text-muted" />
-                        <strong>Ubicación:</strong> {trabajoSeleccionado.direccion_empresa}
-                      </div>
-                      <div className="mb-2">
-                        <FaMoneyBillWave className="me-2 text-muted" />
-                        <strong>Sueldo:</strong> {formatearSalario(trabajoSeleccionado.sueldo)} mensual
-                      </div>
-                      <div className="mb-2">
-                        <FaBuilding className="me-2 text-muted" />
-                        <strong>Tipo de contrato:</strong> {trabajoSeleccionado.tipo_contrato}
-                      </div>
-                    </Col>
-                    <Col sm={6}>
-                      <div className="mb-2">
-                        <FaClock className="me-2 text-muted" />
-                        <strong>Jornada:</strong> {trabajoSeleccionado.jornada_laboral}
-                      </div>
-                      <div className="mb-2">
-                        <strong>Modalidad:</strong> {trabajoSeleccionado.modalidad_trabajo}
-                      </div>
-                      <div className="mb-2">
-                        <strong>Área:</strong> {trabajoSeleccionado.area_trabajo}
-                      </div>
-                    </Col>
-                  </Row>
+                  <h3 className="text-primary">{trabajoSeleccionado.nombre_puesto}</h3>
+                  <div className="mb-3">
+                    <div className="mb-2">
+                      <FaBuilding className="me-2 text-muted" />
+                      <strong>Empresa:</strong> {trabajoSeleccionado.empresa?.nombre || trabajoSeleccionado.empresa}
+                    </div>
+                    <div className="mb-2">
+                      <FaMapMarkerAlt className="me-2 text-muted" />
+                      <strong>Ubicación:</strong> {trabajoSeleccionado.empresa?.ubicacion || trabajoSeleccionado.ubicacion}
+                    </div>
+                    <div className="mb-2">
+                      <FaMoneyBillWave className="me-2 text-muted" />
+                      <strong>Sueldo:</strong> {formatearSalario(trabajoSeleccionado.oferta?.sueldo_mensual || trabajoSeleccionado.sueldo)}
+                    </div>
+                    <div className="mb-2">
+                      <FaClock className="me-2 text-muted" />
+                      <strong>Tipo de Contrato:</strong> {trabajoSeleccionado.oferta?.tipo_contrato || trabajoSeleccionado.tipo_contrato}
+                    </div>
+                    <div className="mb-2">
+                      <FaClock className="me-2 text-muted" />
+                      <strong>Jornada:</strong> {trabajoSeleccionado.oferta?.jornada_laboral || trabajoSeleccionado.jornada_laboral}
+                    </div>
+                    <div className="mb-2">
+                      <strong>Modalidad:</strong> {trabajoSeleccionado.oferta?.modalidad_trabajo || trabajoSeleccionado.modalidad_trabajo}
+                    </div>
+                    <div className="mb-2">
+                      <strong>Área:</strong> {trabajoSeleccionado.oferta?.area_trabajo || trabajoSeleccionado.area_trabajo}
+                    </div>
+                  </div>
 
                   <h5>Descripción del puesto</h5>
-                  <p>{trabajoSeleccionado.descripcion}</p>
+                  <p>{trabajoSeleccionado.oferta?.descripcion_extendida || trabajoSeleccionado.descripcion}</p>
 
-                  {trabajoSeleccionado.requerimientos && (
+                  {trabajoSeleccionado.requerimientos_empresa && trabajoSeleccionado.requerimientos_empresa.length > 0 && (
                     <>
                       <h5>Requerimientos</h5>
-                      <p>{trabajoSeleccionado.requerimientos}</p>
+                      <ul>
+                        {trabajoSeleccionado.requerimientos_empresa.map((req, index) => (
+                          <li key={index}>{req.descripcion}</li>
+                        ))}
+                      </ul>
                     </>
                   )}
                 </Col>
@@ -547,42 +606,73 @@ const Usr = () => {
                 <Col md={4}>
                   <Card className="bg-light">
                     <Card.Body>
-                      <h5>Aplicar a este empleo</h5>
-                      <p className="small text-muted">Sube tu CV en formato PDF para aplicar</p>
+                      <h5>
+                        {trabajoSeleccionado.ya_aplico ? 'Ya aplicaste' : 'Aplicar a este empleo'}
+                      </h5>
                       
-                      <Form.Group className="mb-3">
-                        <Form.Label>Seleccionar CV (PDF)</Form.Label>
-                        <Form.Control
-                          type="file"
-                          accept=".pdf"
-                          onChange={handleArchivoChange}
-                          disabled={enviandoAplicacion || aplicacionExitosa}
-                        />
-                        {archivoCV && (
-                          <small className="text-success">
-                            <FaFileUpload className="me-1" />
-                            {archivoCV.name}
-                          </small>
-                        )}
-                      </Form.Group>
-                      
-                      <Button 
-                        variant="primary" 
-                        className="w-100"
-                        onClick={handleAplicar}
-                        disabled={aplicacionExitosa || enviandoAplicacion}
-                      >
-                        {enviandoAplicacion ? (
-                          <>
-                            <Spinner size="sm" className="me-2" />
-                            Enviando...
-                          </>
-                        ) : aplicacionExitosa ? (
-                          'Aplicación Enviada ✓'
-                        ) : (
-                          'Enviar Aplicación'
-                        )}
-                      </Button>
+                      {trabajoSeleccionado.ya_aplico ? (
+                        <div className="text-center">
+                          <div className="mb-3">
+                            <Badge bg="success" className="p-2">
+                              <FaFileUpload className="me-2" />
+                              Aplicación enviada
+                            </Badge>
+                          </div>
+                          <p className="text-muted">
+                            Tu candidatura ha sido enviada. Puedes ver el estado en "Mis Aplicaciones"
+                          </p>
+                          <Button
+                            variant="outline-primary"
+                            onClick={() => {
+                              setShowModal(false);
+                              setActiveTab('aplicaciones');
+                            }}
+                          >
+                            Ver mis aplicaciones
+                          </Button>
+                        </div>
+                      ) : (
+                        <>
+                          <p className="small text-muted">Sube tu CV en formato PDF para aplicar</p>
+                          
+                          <Form.Group className="mb-3">
+                            <Form.Label>Seleccionar CV (PDF)</Form.Label>
+                            <Form.Control
+                              type="file"
+                              accept=".pdf"
+                              onChange={handleArchivoChange}
+                              disabled={enviandoAplicacion || aplicacionExitosa}
+                            />
+                            {archivoCV && (
+                              <small className="text-success">
+                                <FaFileUpload className="me-1" />
+                                {archivoCV.name}
+                              </small>
+                            )}
+                          </Form.Group>
+                          
+                          <Button 
+                            variant="primary" 
+                            className="w-100"
+                            onClick={handleAplicar}
+                            disabled={aplicacionExitosa || enviandoAplicacion || !archivoCV}
+                          >
+                            {enviandoAplicacion ? (
+                              <>
+                                <Spinner size="sm" className="me-2" />
+                                Enviando...
+                              </>
+                            ) : aplicacionExitosa ? (
+                              'Aplicación Enviada ✓'
+                            ) : (
+                              <>
+                                <FaFileUpload className="me-2" />
+                                Enviar Aplicación
+                              </>
+                            )}
+                          </Button>
+                        </>
+                      )}
                     </Card.Body>
                   </Card>
                 </Col>
