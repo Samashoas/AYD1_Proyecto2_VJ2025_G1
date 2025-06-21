@@ -22,7 +22,19 @@ const getAuthHeaders = () => {
   };
 };
 
+// Servicios de autenticación y registro para usuarios
 export const usuarioAuth = {
+  // Registro de usuario
+  registrar: async (formData) => {
+    const response = await fetch(`${API_BASE_URL}/registro/usuario`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(formData)
+    });
+    return handleResponse(response);
+  },
+
+  // Login de usuario
   login: async (correo, passw) => {
     const response = await fetch(`${API_BASE_URL}/login/usuario`, {
       method: 'POST',
@@ -30,34 +42,11 @@ export const usuarioAuth = {
       body: JSON.stringify({ correo, passw })
     });
     return handleResponse(response);
-  },
-
-  registrar: async (formData) => {
-    const payload = {
-      nombre: formData.nombre,
-      apellido: formData.apellido,
-      cui: formData.cui,
-      genero: formData.genero.toLowerCase(),
-      direccion: formData.direccion,
-      fecha_nacimiento: formData.fechaNacimiento,
-      telefono: formData.telefono,
-      correo: formData.correo,
-      passw: formData.password
-    };
-
-    const response = await fetch(`${API_BASE_URL}/registro/usuario`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    return handleResponse(response);
   }
 };
 
-// API para funcionalidades del usuario autenticado
-export const usuarioApi = {
-  ...usuarioAuth,
-
+// Servicios de empleos para usuarios
+export const empleosUsuarioApi = {
   // Obtener todos los empleos disponibles
   obtenerEmpleos: async () => {
     const response = await fetch(`${API_BASE_URL}/usuario/empleos`, {
@@ -74,7 +63,7 @@ export const usuarioApi = {
     return handleResponse(response);
   },
 
-  // Buscar empleos por área
+  // Buscar empleos por área de trabajo
   buscarPorArea: async (areaId) => {
     const response = await fetch(`${API_BASE_URL}/usuario/empleos/area/${areaId}`, {
       headers: getAuthHeaders()
@@ -82,37 +71,20 @@ export const usuarioApi = {
     return handleResponse(response);
   },
 
-  // Obtener detalles de un empleo específico
-  obtenerDetalleEmpleo: async (empleoId) => {
+  // Obtener detalles completos de un empleo
+  obtenerDetalle: async (empleoId) => {
     const response = await fetch(`${API_BASE_URL}/usuario/empleo/${empleoId}/detalle`, {
       headers: getAuthHeaders()
     });
     return handleResponse(response);
   },
 
-  // Aplicar a un empleo
+  // Aplicar a un empleo con CV en base64
   aplicarEmpleo: async (empleoId, cvBase64) => {
     const response = await fetch(`${API_BASE_URL}/usuario/empleo/${empleoId}/aplicar`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify({ cv_base64: cvBase64 })
-    });
-    return handleResponse(response);
-  },
-
-  // Obtener mis aplicaciones
-  obtenerMisAplicaciones: async () => {
-    const response = await fetch(`${API_BASE_URL}/usuario/mis-aplicaciones`, {
-      headers: getAuthHeaders()
-    });
-    return handleResponse(response);
-  },
-
-  // Cancelar una aplicación
-  cancelarAplicacion: async (aplicacionId) => {
-    const response = await fetch(`${API_BASE_URL}/usuario/aplicacion/${aplicacionId}/cancelar`, {
-      method: 'DELETE',
-      headers: getAuthHeaders()
     });
     return handleResponse(response);
   },
@@ -130,4 +102,29 @@ export const usuarioApi = {
   }
 };
 
-export default usuarioApi;
+// Servicios de aplicaciones para usuarios
+export const aplicacionesUsuarioApi = {
+  // Obtener mis aplicaciones
+  obtenerMisAplicaciones: async () => {
+    const response = await fetch(`${API_BASE_URL}/usuario/mis-aplicaciones`, {
+      headers: getAuthHeaders()
+    });
+    return handleResponse(response);
+  },
+
+  // Cancelar una aplicación
+  cancelarAplicacion: async (aplicacionId) => {
+    const response = await fetch(`${API_BASE_URL}/usuario/aplicacion/${aplicacionId}/cancelar`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    return handleResponse(response);
+  }
+};
+
+
+export const usuarioApi = {
+  ...usuarioAuth,
+  ...empleosUsuarioApi,
+  ...aplicacionesUsuarioApi
+};

@@ -81,11 +81,63 @@ export const girosNegocio = [
 export const empleosEmpresaApi = {
   // Obtener catálogos para el formulario
   obtenerCatalogos: async () => {
-    const response = await fetch(`${API_BASE_URL}/empresa/catalogos`, {
-      headers: getAuthHeaders()
-    });
-    return handleResponse(response);
-  },
+    try {
+      const response = await fetch(`${API_BASE_URL}/empresa/catalogos`, {
+        headers: getAuthHeaders()
+      });
+      return handleResponse(response);
+    } catch (error) {
+      console.warn('Error al obtener catálogos desde API, usando datos estáticos:', error);
+      // Fallback a datos estáticos si falla la API
+      return {
+        tipos_contrato: [
+          { id: 1, contrato: 'indefinido' },
+          { id: 2, contrato: 'temporal' }
+        ],
+        jornadas_laborales: [
+          { id: 1, jornada: 'tiempo completo' },
+          { id: 2, jornada: 'medio tiempo' }
+        ],
+        modalidades_trabajo: [
+          { id: 1, modalidad: 'presencial' },
+          { id: 2, modalidad: 'remoto' },
+          { id: 3, modalidad: 'hibrido' }
+        ],
+        areas_trabajo: [
+          { id: 1, area_trabajo: 'IT' },
+          { id: 2, area_trabajo: 'FINANZAS' },
+          { id: 3, area_trabajo: 'RECURSOS HUMANOS' },
+          { id: 4, area_trabajo: 'VENTAS' },
+          { id: 5, area_trabajo: 'MARKETING' },
+          { id: 6, area_trabajo: 'OPERACIONES' },
+          { id: 7, area_trabajo: 'LOGÍSTICA' },
+          { id: 8, area_trabajo: 'ATENCIÓN AL CLIENT' },
+          { id: 9, area_trabajo: 'DESARROLLO DE SOFTWARE' },
+          { id: 10, area_trabajo: 'ADMINISTRACIÓN' },
+          { id: 11, area_trabajo: 'COMPRAS' },
+          { id: 12, area_trabajo: 'SISTEMAS' },
+          { id: 13, area_trabajo: 'LEGAL' }
+        ],
+        requerimientos: [
+          { id: 1, requerimiento: 'Primaria' },
+          { id: 2, requerimiento: 'Secundaria' },
+          { id: 3, requerimiento: 'Bachillerato' },
+          { id: 4, requerimiento: 'Universitario' },
+          { id: 5, requerimiento: '0 años de experiencia' },
+          { id: 6, requerimiento: '2 años de experiencia' },
+          { id: 7, requerimiento: '5 años de experiencia' },
+          { id: 8, requerimiento: '10 años de experiencia' },
+          { id: 9, requerimiento: 'Español' },
+          { id: 10, requerimiento: 'Inglés' },
+          { id: 11, requerimiento: 'Español e Inglés' },
+          { id: 12, requerimiento: '18-20' },
+          { id: 13, requerimiento: '21-30' },
+          { id: 14, requerimiento: '31-40' },
+          { id: 15, requerimiento: '41-50' }
+        ]
+      };
+    }
+},
 
   // Publicar nuevo empleo
   publicarEmpleo: async (datosEmpleo) => {
