@@ -2,8 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Form, Button, Alert, Container } from 'react-bootstrap';
 import { Envelope, Lock, PersonCheck } from 'react-bootstrap-icons';
-import { usuarioApi } from '../../services/usrApi'; 
-
+import { usuarioApi } from '../../services/usrApi';
 
 const LoginUsuario = ({ rol, setRol }) => {
   const [email, setEmail] = useState('');
@@ -13,24 +12,22 @@ const LoginUsuario = ({ rol, setRol }) => {
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
-  e.preventDefault();
-  setIsLoading(true);
-  setError('');
+    e.preventDefault();
+    setIsLoading(true);
+    setError('');
 
-  try {
-    const data = await usuarioApi.login(email, password);
-
-    localStorage.setItem('token', data.access_token);
-    localStorage.setItem('usuario', JSON.stringify(data.user_data));
-
-    setRol('user');
-    navigate('/usuario/usr');
-  } catch (err) {
-    setError(err.message);
-  } finally {
-    setIsLoading(false);
-  }
-};
+    try {
+      const data = await usuarioApi.login(email, password);
+      localStorage.setItem('usuario_token', data.access_token);
+      localStorage.setItem('usuario_data', JSON.stringify(data.user_data));
+      setRol('user');
+      navigate('/usuario/usr');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>

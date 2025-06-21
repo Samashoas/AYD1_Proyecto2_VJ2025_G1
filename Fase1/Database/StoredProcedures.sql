@@ -191,7 +191,7 @@ BEGIN
 	ELSE
 		UPDATE EMPRESA
 		SET estado = FALSE
-		WHERE id = p_IdEmpresa = TRUE;
+		WHERE id = p_IdEmpresa;
 	END IF;
 END;
 //
@@ -203,7 +203,7 @@ BEGIN
 	DECLARE v_exists INT;
     
     SELECT COUNT(*) INTO v_exists
-    FROM EMPRESA
+    FROM USUARIOS
     WHERE id = p_IdUsuario;
     
     IF v_exists = 0 THEN
@@ -212,7 +212,7 @@ BEGIN
 	ELSE
 		UPDATE USUARIOS
 		SET estado = FALSE
-		WHERE id = p_IdUsuario = TRUE;
+		WHERE id = p_IdUsuario;
 	END IF;
 END;
 //

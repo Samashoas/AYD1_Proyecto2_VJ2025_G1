@@ -1,36 +1,18 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Form, Button, Alert, Container, Row, Col, Card, FloatingLabel } from 'react-bootstrap';
+import { Form, Button, Alert, Container, Row, Col, Card, FloatingLabel, Spinner } from 'react-bootstrap';
 import { FaBuilding, FaIdCardAlt, FaMapMarkerAlt, FaPhone, FaBriefcase, FaEnvelope, FaLock } from 'react-icons/fa';
+import { empresaAuth, girosNegocio } from '../../services/empresaApi'; 
 
 const RegisterEmpresa = () => {
   const navigate = useNavigate();
-  
-  // Mapeo de giros de negocio con IDs numéricos
-  const GIROS_NEGOCIOS = [
-    { id: 1, nombre: 'Restaurante' },
-    { id: 2, nombre: 'Tienda de Ropa' },
-    { id: 3, nombre: 'Papelería' },
-    { id: 4, nombre: 'Farmacia' },
-    { id: 5, nombre: 'Ferretería' },
-    { id: 6, nombre: 'Supermercado' },
-    { id: 7, nombre: 'Panadería' },
-    { id: 8, nombre: 'Finanzas' },
-    { id: 9, nombre: 'Estética/Salón de Belleza' },
-    { id: 10, nombre: 'Tienda de Electrónica' },
-    { id: 11, nombre: 'Librería' },
-    { id: 12, nombre: 'Tienda de Mascotas' },
-    { id: 13, nombre: 'Centro de Copiado' },
-    { id: 14, nombre: 'Venta de Celulares' },
-    { id: 15, nombre: 'Agencia de Viajes' }
-  ];
 
   const [formData, setFormData] = useState({
     nombreEmpresa: '',
     nit: '',
     direccion: '',
     telefono: '',
-    giroNegocioId: '', // Cambiado a ID numérico
+    giroNegocioId: '',
     email: '',
     password: '',
     confirmPassword: ''
@@ -38,12 +20,13 @@ const RegisterEmpresa = () => {
   
   const [errors, setErrors] = useState({});
   const [success, setSuccess] = useState(false);
+  const [isLoading, setIsLoading] = useState(false); 
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData({
       ...formData,
-      [name]: name === 'giroNegocioId' ? parseInt(value) : value
+      [name]: name === 'giroNegocioId' ? parseInt(value) || '' : value
     });
   };
 
@@ -51,10 +34,20 @@ const RegisterEmpresa = () => {
     const newErrors = {};
     const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{8,}$/;
 
-    if (!formData.nombreEmpresa.trim()) newErrors.nombreEmpresa = 'Nombre de empresa es requerido';
-    if (!formData.nit.trim()) newErrors.nit = 'NIT es requerido';
+   if (!formData.nombreEmpresa.trim()) newErrors.nombreEmpresa = 'Nombre de empresa es requerido';
+    if (!formData.nit.trim()) {
+      newErrors.nit = 'NIT es requerido';
+    } else if (formData.nit.length !== 9 || !/^\d+$/.test(formData.nit)) {
+      newErrors.nit = 'NIT debe tener exactamente 9 dígitos';
+    }
+    
     if (!formData.direccion.trim()) newErrors.direccion = 'Dirección es requerida';
-    if (!formData.telefono.trim()) newErrors.telefono = 'Teléfono es requerido';
+    if (!formData.telefono.trim()) {
+      newErrors.telefono = 'Teléfono es requerido';
+    } else if (!/^\d+$/.test(formData.telefono)) {
+      newErrors.telefono = 'Teléfono debe contener solo números';
+    }
+    
     if (!formData.giroNegocioId) newErrors.giroNegocio = 'Giro de negocio es requerido';
     
     if (!formData.email.trim()) {
@@ -77,17 +70,22 @@ const RegisterEmpresa = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (validateForm()) {
-      // Aquí puedes enviar formData.giroNegocioId a tu API (será 1, 2, 3...)
-      console.log('Datos a enviar:', {
-        ...formData,
-        giroNegocio: GIROS_NEGOCIOS.find(g => g.id === formData.giroNegocioId)?.nombre
-      });
-      
+    
+    if (!validateForm()) return;
+
+    setIsLoading(true);
+    setErrors({});
+
+    try {
+      const response = await empresaAuth.registrar(formData);
       setSuccess(true);
       setTimeout(() => navigate('/logineps'), 2000);
+    } catch (err) {
+      setErrors({ general: err.message });
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -95,8 +93,18 @@ const RegisterEmpresa = () => {
     return (
       <Container className="d-flex justify-content-center align-items-center" style={{ minHeight: '80vh' }}>
         <Alert variant="success" className="text-center p-5 shadow">
+          <div className="mb-3">
+            <FaBuilding size={50} className="text-success" />
+          </div>
           <h4 className="fw-bold">¡Registro exitoso!</h4>
-          <p className="mb-0">Serás redirigido al login automáticamente</p>
+          <p className="mb-3">Tu empresa ha sido registrada correctamente</p>
+          <Alert variant="info" className="mt-3">
+            <strong>Importante:</strong> Tu empresa debe ser aprobada por un administrador antes de poder acceder al sistema.
+          </Alert>
+          <div className="d-flex align-items-center justify-content-center">
+            <Spinner animation="border" size="sm" className="me-2" />
+            <span>Redirigiendo al login...</span>
+          </div>
         </Alert>
       </Container>
     );
@@ -118,6 +126,12 @@ const RegisterEmpresa = () => {
                     Completa el formulario para registrar tu empresa en la plataforma
                   </p>
                 </div>
+                
+                {errors.general && (
+                  <Alert variant="danger" className="mb-4">
+                    <strong>Error:</strong> {errors.general}
+                  </Alert>
+                )}
 
                 <Form onSubmit={handleSubmit}>
                   {/* Sección de información de la empresa */}
@@ -136,6 +150,7 @@ const RegisterEmpresa = () => {
                         onChange={handleChange}
                         isInvalid={!!errors.nombreEmpresa}
                         className="border-2"
+                        disabled={isLoading}
                       />
                       <Form.Control.Feedback type="invalid">
                         {errors.nombreEmpresa}
@@ -144,7 +159,7 @@ const RegisterEmpresa = () => {
 
                     <Row>
                       <Col md={6} className="mb-3">
-                        <FloatingLabel controlId="nit" label="NIT*" className="mb-3">
+                        <FloatingLabel controlId="nit" label="NIT* (9 dígitos)">
                           <Form.Control
                             type="text"
                             name="nit"
@@ -153,6 +168,8 @@ const RegisterEmpresa = () => {
                             onChange={handleChange}
                             isInvalid={!!errors.nit}
                             className="border-2"
+                            maxLength={9}
+                            disabled={isLoading}
                           />
                           <Form.Control.Feedback type="invalid">
                             {errors.nit}
@@ -160,7 +177,7 @@ const RegisterEmpresa = () => {
                         </FloatingLabel>
                       </Col>
                       <Col md={6} className="mb-3">
-                        <FloatingLabel controlId="telefono" label="Teléfono*" className="mb-3">
+                        <FloatingLabel controlId="telefono" label="Teléfono*">
                           <Form.Control
                             type="tel"
                             name="telefono"
@@ -169,6 +186,7 @@ const RegisterEmpresa = () => {
                             onChange={handleChange}
                             isInvalid={!!errors.telefono}
                             className="border-2"
+                            disabled={isLoading}
                           />
                           <Form.Control.Feedback type="invalid">
                             {errors.telefono}
@@ -186,6 +204,7 @@ const RegisterEmpresa = () => {
                         onChange={handleChange}
                         isInvalid={!!errors.direccion}
                         className="border-2"
+                        disabled={isLoading}
                       />
                       <Form.Control.Feedback type="invalid">
                         {errors.direccion}
@@ -199,9 +218,10 @@ const RegisterEmpresa = () => {
                         onChange={handleChange}
                         isInvalid={!!errors.giroNegocio}
                         className="border-2"
+                        disabled={isLoading}
                       >
                         <option value="">Seleccione un giro</option>
-                        {GIROS_NEGOCIOS.map((giro) => (
+                        {girosNegocio.map((giro) => (
                           <option key={giro.id} value={giro.id}>
                             {giro.nombre}
                           </option>
@@ -213,7 +233,7 @@ const RegisterEmpresa = () => {
                     </FloatingLabel>
                   </div>
 
-                  {/* Sección de credenciales (se mantiene igual) */}
+                  {/* Sección de credenciales */}
                   <div className="mb-4">
                     <h5 className="mb-3 text-warning">
                       <FaLock className="me-2" />
@@ -229,6 +249,7 @@ const RegisterEmpresa = () => {
                         onChange={handleChange}
                         isInvalid={!!errors.email}
                         className="border-2"
+                        disabled={isLoading}
                       />
                       <Form.Control.Feedback type="invalid">
                         {errors.email}
@@ -237,7 +258,7 @@ const RegisterEmpresa = () => {
 
                     <Row>
                       <Col md={6} className="mb-3">
-                        <FloatingLabel controlId="password" label="Contraseña*" className="mb-3">
+                        <FloatingLabel controlId="password" label="Contraseña*">
                           <Form.Control
                             type="password"
                             name="password"
@@ -246,6 +267,7 @@ const RegisterEmpresa = () => {
                             onChange={handleChange}
                             isInvalid={!!errors.password}
                             className="border-2"
+                            disabled={isLoading}
                           />
                           <Form.Text className="text-muted small">
                             Mínimo 8 caracteres con 1 mayúscula, 1 minúscula y 1 número
@@ -256,7 +278,7 @@ const RegisterEmpresa = () => {
                         </FloatingLabel>
                       </Col>
                       <Col md={6} className="mb-3">
-                        <FloatingLabel controlId="confirmPassword" label="Confirmar Contraseña*" className="mb-3">
+                        <FloatingLabel controlId="confirmPassword" label="Confirmar Contraseña*">
                           <Form.Control
                             type="password"
                             name="confirmPassword"
@@ -265,6 +287,7 @@ const RegisterEmpresa = () => {
                             onChange={handleChange}
                             isInvalid={!!errors.confirmPassword}
                             className="border-2"
+                            disabled={isLoading}
                           />
                           <Form.Control.Feedback type="invalid">
                             {errors.confirmPassword}
@@ -275,8 +298,28 @@ const RegisterEmpresa = () => {
                   </div>
 
                   <div className="d-grid mb-3">
-                    <Button variant="warning" type="submit" size="lg" className="py-2 fw-bold">
-                      Registrar Empresa
+                    <Button 
+                      variant="warning" 
+                      type="submit" 
+                      size="lg" 
+                      className="py-2 fw-bold"
+                      disabled={isLoading}
+                    >
+                      {isLoading ? (
+                        <>
+                          <Spinner 
+                            animation="border" 
+                            size="sm" 
+                            className="me-2" 
+                          />
+                          Registrando empresa...
+                        </>
+                      ) : (
+                        <>
+                          <FaBuilding className="me-2" />
+                          Registrar Empresa
+                        </>
+                      )}
                     </Button>
                   </div>
 

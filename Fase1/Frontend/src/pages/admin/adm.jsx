@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PeopleFill, Building, CheckCircle, XCircle, List, FileEarmarkBarGraph, Gear, BoxArrowRight, Envelope, Telephone, GeoAlt, Briefcase, PersonX, PersonCheck, ExclamationTriangle } from 'react-bootstrap-icons';
+import { PeopleFill, Building, CheckCircle, XCircle, List, FileEarmarkBarGraph, Gear, BoxArrowRight, Envelope, Telephone, GeoAlt, Briefcase, PersonX, ExclamationTriangle } from 'react-bootstrap-icons';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { empresasApi, usuariosApi, reportesApi } from '../../services/adminApi';
 import { Modal, Button as BootstrapButton, Spinner, Alert, Card, Row, Col } from 'react-bootstrap';
-
 
 const ActionButton = ({ icon: Icon, label, variant = 'primary', onClick, disabled = false }) => (
   <button 
@@ -39,7 +38,7 @@ const ConfirmModal = ({ show, title, message, onConfirm, onCancel, confirmVarian
   </Modal>
 );
 
-// Vistas
+// Vista de empresas pendientes
 const EmpresasPendientesView = ({ empresas, onAprobar, onRechazar, loading, error }) => (
   <div className="card mb-4">
     <div className="card-header bg-white">
@@ -127,6 +126,7 @@ const EmpresasPendientesView = ({ empresas, onAprobar, onRechazar, loading, erro
   </div>
 );
 
+// Vista de empresas aprobadas
 const EmpresasAprobadasView = ({ empresas, onDarDeBaja, loading, error }) => (
   <div className="card mb-4">
     <div className="card-header bg-white">
@@ -188,6 +188,7 @@ const EmpresasAprobadasView = ({ empresas, onDarDeBaja, loading, error }) => (
   </div>
 );
 
+// Vista de usuarios
 const UsuariosView = ({ usuarios, onDarDeBaja, loading, error }) => (
   <div className="card mb-4">
     <div className="card-header bg-white">
@@ -249,6 +250,7 @@ const UsuariosView = ({ usuarios, onDarDeBaja, loading, error }) => (
   </div>
 );
 
+// Vista de reportes
 const ReportesView = ({ adminToken }) => {
   const [reportes, setReportes] = useState({});
   const [loading, setLoading] = useState(false);
@@ -519,9 +521,6 @@ const AdminDashboard = () => {
       return;
     }
     setAdminToken(token);
-    
-    // Cargar datos iniciales
-    loadData('empresasPendientes');
   }, [navigate]);
 
   useEffect(() => {
@@ -579,7 +578,7 @@ const AdminDashboard = () => {
       confirmVariant: 'success',
       onConfirm: async () => {
         try {
-          await empresasApi.aprobar(adminToken, empresa.id, true);
+          await empresasApi.aprobar(adminToken, empresa.id);
           await loadData('empresasPendientes');
           hideModal();
         } catch (err) {
@@ -597,7 +596,7 @@ const AdminDashboard = () => {
       confirmVariant: 'danger',
       onConfirm: async () => {
         try {
-          await empresasApi.aprobar(adminToken, empresa.id, false);
+          await empresasApi.rechazar(adminToken, empresa.id);
           await loadData('empresasPendientes');
           hideModal();
         } catch (err) {
