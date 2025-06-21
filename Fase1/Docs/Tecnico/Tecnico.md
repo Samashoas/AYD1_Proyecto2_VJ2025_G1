@@ -744,3 +744,5 @@ const Usr = () => {
 - **Formato de Fechas**: Fechas relativas para una mejor experiencia de usuario.
 
 Este componente es intuitivo, modular y diseñado para facilitar la búsqueda y gestión de empleos por parte de los usuarios.
+
+v1.0.0
