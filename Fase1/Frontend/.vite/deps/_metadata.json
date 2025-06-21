@@ -1,0 +1,73 @@
+{
+  "hash": "1f5d41b8",
+  "configHash": "8473772b",
+  "lockfileHash": "b2d1b04c",
+  "browserHash": "45b25ec3",
+  "optimized": {
+    "react": {
+      "src": "../../node_modules/react/index.js",
+      "file": "react.js",
+      "fileHash": "362bb7e1",
+      "needsInterop": true
+    },
+    "react-dom/client": {
+      "src": "../../node_modules/react-dom/client.js",
+      "file": "react-dom_client.js",
+      "fileHash": "5b6634c1",
+      "needsInterop": true
+    },
+    "react-router-dom": {
+      "src": "../../node_modules/react-router-dom/dist/index.mjs",
+      "file": "react-router-dom.js",
+      "fileHash": "36b9cd8a",
+      "needsInterop": false
+    },
+    "react-bootstrap": {
+      "src": "../../node_modules/react-bootstrap/esm/index.js",
+      "file": "react-bootstrap.js",
+      "fileHash": "d70ca58c",
+      "needsInterop": false
+    },
+    "react-icons/fa": {
+      "src": "../../node_modules/react-icons/fa/index.mjs",
+      "file": "react-icons_fa.js",
+      "fileHash": "d0dc93eb",
+      "needsInterop": false
+    },
+    "react-bootstrap-icons": {
+      "src": "../../node_modules/react-bootstrap-icons/dist/index.js",
+      "file": "react-bootstrap-icons.js",
+      "fileHash": "847753bd",
+      "needsInterop": false
+    },
+    "recharts": {
+      "src": "../../node_modules/recharts/es6/index.js",
+      "file": "recharts.js",
+      "fileHash": "3dc572ab",
+      "needsInterop": false
+    },
+    "crypto-js": {
+      "src": "../../node_modules/crypto-js/index.js",
+      "file": "crypto-js.js",
+      "fileHash": "90db2e95",
+      "needsInterop": true
+    }
+  },
+  "chunks": {
+    "chunk-JP7JC7C4": {
+      "file": "chunk-JP7JC7C4.js"
+    },
+    "chunk-H7RSGM6M": {
+      "file": "chunk-H7RSGM6M.js"
+    },
+    "chunk-KIUJKM4G": {
+      "file": "chunk-KIUJKM4G.js"
+    },
+    "chunk-Q6EO5JFZ": {
+      "file": "chunk-Q6EO5JFZ.js"
+    },
+    "chunk-PR4QN5HX": {
+      "file": "chunk-PR4QN5HX.js"
+    }
+  }
+}
