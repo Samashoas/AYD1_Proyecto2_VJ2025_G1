@@ -9,6 +9,7 @@ import Usr from './pages/usuario/usr';
 import RegisterUsuario from './pages/usuario/registerusr';  
 import RegistrarEmpresa from './pages/empresa/registereps'; 
 import Eps from './pages/empresa/eps'; 
+import PublicarPuesto from './pages/empresa/PublicarPuesto'; // AGREGAR ESTA LÍNEA
 import Adm from './pages/admin/adm'; 
 import Haxd from './pages/admin/hash';
 
@@ -19,17 +20,15 @@ function App() {
   // Rutas donde la NavBar debe estar oculta
   const hideNavbarPaths = [
     '/empresa/eps',
-    '/usuario/usr',  // Ruta de la página de usuario
-    '/admin/adm', // Ruta de la página de administrador
-
-
+    '/empresa/PublicarPuesto', // AGREGAR ESTA LÍNEA
+    '/usuario/usr',
+    '/admin/adm',
   ];
 
   const showNavbar = !hideNavbarPaths.includes(location.pathname);
 
   return (
     <div className="app-container">
-      {/* NavBar solo visible cuando no esté en las rutas especificadas */}
       {showNavbar && <NavBar rol={rol} setRol={setRol} />}
       
       <Routes>
@@ -41,9 +40,9 @@ function App() {
         <Route path="/usuario/registerusr" element={<RegisterUsuario />} />
         <Route path="/empresa/registereps" element={<RegistrarEmpresa />} />
         <Route path="/empresa/eps" element={<Eps />} />
+        <Route path="/empresa/PublicarPuesto" element={<PublicarPuesto />} />
         <Route path="/admin/adm" element={<Adm />} />
         <Route path="/admin/hash" element={<Haxd />} />
-        
       </Routes>
     </div>
   );

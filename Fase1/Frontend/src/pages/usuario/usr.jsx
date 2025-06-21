@@ -2,10 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Container, Card, Row, Col, Spinner, Badge, Button, Form, InputGroup, Modal, Alert, Tab, Tabs, Table } from 'react-bootstrap';
 import { FaSearch, FaMapMarkerAlt, FaMoneyBillWave, FaClock, FaStar, FaFilter, FaFileUpload, FaEye, FaTrash, FaBuilding, FaGraduationCap, FaLanguage, FaBirthdayCake, FaCalendarAlt, FaSignOutAlt } from 'react-icons/fa';
+import { usuarioApi } from '../../services/usrApi';
 
 const Usr = () => {
   const navigate = useNavigate();
   const [trabajos, setTrabajos] = useState([]);
+  const [areas, setAreas] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
   const [busqueda, setBusqueda] = useState('');
@@ -18,9 +20,11 @@ const Usr = () => {
   const [trabajoSeleccionado, setTrabajoSeleccionado] = useState(null);
   const [archivoCV, setArchivoCV] = useState(null);
   const [aplicacionExitosa, setAplicacionExitosa] = useState(false);
+  const [enviandoAplicacion, setEnviandoAplicacion] = useState(false);
   
   // Estados para aplicaciones del usuario
   const [misAplicaciones, setMisAplicaciones] = useState([]);
+  const [cargandoAplicaciones, setCargandoAplicaciones] = useState(false);
   
   // Estados para confirmación de eliminación
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
@@ -28,226 +32,77 @@ const Usr = () => {
 
   // Función para cerrar sesión
   const handleLogout = () => {
-    // Aquí podrías agregar lógica adicional como limpiar localStorage
+    localStorage.removeItem('usuario_token');
+    localStorage.removeItem('usuario_data');
     navigate('/loginusr');
   };
-
-  // Áreas disponibles
-  const areas = [
-    'Todas las áreas',
-    'Tecnología e IT',
-    'Finanzas',
-    'Recursos Humanos',
-    'Marketing',
-    'Ventas',
-    'Administración',
-    'Diseño',
-    'Ingeniería',
-    'Educación',
-    'Salud'
-  ];
 
   // Estados de aplicación
   const estadosAplicacion = {
     'postulado': { text: 'Postulado', variant: 'primary' },
     'cv_visto': { text: 'CV Visto', variant: 'info' },
     'finalista': { text: 'Finalista', variant: 'warning' },
-    'proceso_finalizado': { text: 'Proceso Finalizado', variant: 'success' }
+    'proceso_finalizado': { text: 'Proceso Finalizado', variant: 'success' },
+    'cancelado': { text: 'Cancelado', variant: 'secondary' }
   };
 
   // Filtros combinados
   const trabajosFiltrados = trabajos.filter(trabajo => {
-    const coincideBusqueda = trabajo.puesto.toLowerCase().includes(busqueda.toLowerCase()) || 
+    const coincideBusqueda = trabajo.nombre_puesto.toLowerCase().includes(busqueda.toLowerCase()) || 
                            trabajo.empresa.toLowerCase().includes(busqueda.toLowerCase());
     const coincideUbicacion = filtroUbicacion === '' || 
-                            trabajo.ubicacion.toLowerCase().includes(filtroUbicacion.toLowerCase());
-    const coincideArea = filtroArea === '' || filtroArea === 'Todas las áreas' ||
-                        trabajo.area === filtroArea;
+                            trabajo.direccion_empresa?.toLowerCase().includes(filtroUbicacion.toLowerCase());
+    const coincideArea = filtroArea === '' || filtroArea === 'todas' ||
+                        trabajo.area_trabajo === areas.find(a => a.id == filtroArea)?.nombre;
     return coincideBusqueda && coincideUbicacion && coincideArea;
   });
 
+  // Cargar datos iniciales
   useEffect(() => {
-    const fetchTrabajos = async () => {
-      try {
-        setCargando(true);
-        
-        // Datos de ejemplo mejorados con información completa
-        const dataEjemplo = [
-          {
-            id: 1,
-            puesto: "Desarrollador Frontend React",
-            empresa: "Tech Solutions Inc.",
-            ubicacion: "Remoto",
-            ubicacionFisica: "Zona 10, Ciudad de Guatemala",
-            area: "Tecnología e IT",
-            sueldo: "Q10,000",
-            tipoContrato: "Indefinido",
-            jornada: "Tiempo completo",
-            modalidad: "Remoto",
-            fechaPublicacion: "2023-06-15",
-            descripcionExtendida: "Buscamos un desarrollador Frontend con experiencia en React para unirse a nuestro equipo dinámico. Trabajarás en proyectos innovadores y tendrás la oportunidad de crecer profesionalmente.",
-            educacionMinima: "Licenciatura en Ingeniería en Sistemas o carrera afín",
-            experiencia: "2-3 años",
-            idiomas: "Español nativo, Inglés intermedio",
-            rangoEdad: "25-35 años",
-            habilidades: ["React", "JavaScript", "CSS", "Git"],
-            destacado: true,
-            nuevo: true
-          },
-          {
-            id: 2,
-            puesto: "Ingeniero de Software Senior",
-            empresa: "Innovatech",
-            ubicacion: "Petén (Híbrido)",
-            ubicacionFisica: "Centro de Flores, Petén",
-            area: "Tecnología e IT",
-            sueldo: "Q12,000",
-            tipoContrato: "Indefinido",
-            jornada: "Tiempo completo",
-            modalidad: "Híbrido",
-            fechaPublicacion: "2023-06-10",
-            descripcionExtendida: "Únete a nuestro equipo como Ingeniero de Software Senior. Liderarás proyectos importantes y mentorizarás a desarrolladores junior.",
-            educacionMinima: "Licenciatura en Ingeniería en Sistemas",
-            experiencia: "5+ años",
-            idiomas: "Español, Inglés avanzado",
-            rangoEdad: "28-40 años",
-            habilidades: ["Java", "Spring", "SQL", "AWS"],
-            destacado: false,
-            nuevo: false
-          },
-          {
-            id: 3,
-            puesto: "Diseñador UX/UI",
-            empresa: "Creative Minds",
-            ubicacion: "Ciudad de Guatemala (Presencial)",
-            ubicacionFisica: "Zona 9, Ciudad de Guatemala",
-            area: "Diseño",
-            sueldo: "Q8,000",
-            tipoContrato: "Temporal",
-            jornada: "Medio tiempo",
-            modalidad: "Presencial",
-            fechaPublicacion: "2023-06-12",
-            descripcionExtendida: "Buscamos un diseñador creativo que pueda crear experiencias de usuario excepcionales y diseños atractivos.",
-            educacionMinima: "Licenciatura en Diseño Gráfico o afín",
-            experiencia: "1-2 años",
-            idiomas: "Español",
-            rangoEdad: "22-30 años",
-            habilidades: ["Figma", "Adobe XD", "Sketch", "Photoshop"],
-            destacado: true,
-            nuevo: true
-          },
-          {
-            id: 4,
-            puesto: "Analista Financiero",
-            empresa: "Banco Continental",
-            ubicacion: "Antigua Guatemala",
-            ubicacionFisica: "Centro Histórico, Antigua Guatemala",
-            area: "Finanzas",
-            sueldo: "Q11,000",
-            tipoContrato: "Indefinido",
-            jornada: "Tiempo completo",
-            modalidad: "Presencial",
-            fechaPublicacion: "2023-06-05",
-            descripcionExtendida: "Oportunidad para trabajar en el área financiera de una institución bancaria reconocida.",
-            educacionMinima: "Licenciatura en Administración de Empresas",
-            experiencia: "3-5 años",
-            idiomas: "Español, Inglés intermedio",
-            rangoEdad: "25-35 años",
-            habilidades: ["Excel", "SAP", "Power BI", "SQL"],
-            destacado: false,
-            nuevo: false
-          },
-          {
-            id: 5,
-            puesto: "Especialista en Marketing Digital",
-            empresa: "Growth Hackers GT",
-            ubicacion: "Remoto",
-            ubicacionFisica: "Zona 15, Ciudad de Guatemala",
-            area: "Marketing",
-            sueldo: "Q9,500",
-            tipoContrato: "Indefinido",
-            jornada: "Tiempo completo",
-            modalidad: "Remoto",
-            fechaPublicacion: "2023-06-08",
-            descripcionExtendida: "Únete a nuestro equipo de marketing digital y ayuda a hacer crecer las marcas de nuestros clientes.",
-            educacionMinima: "Licenciatura en Marketing o Comunicación",
-            experiencia: "2-4 años",
-            idiomas: "Español, Inglés avanzado",
-            rangoEdad: "24-32 años",
-            habilidades: ["Google Ads", "Facebook Ads", "SEO", "Analytics"],
-            destacado: true,
-            nuevo: true
-          },
-          {
-            id: 6,
-            puesto: "Coordinador de Recursos Humanos",
-            empresa: "Servicios Corporativos SA",
-            ubicacion: "Quetzaltenango",
-            ubicacionFisica: "Centro, Quetzaltenango",
-            area: "Recursos Humanos",
-            sueldo: "Q10,500",
-            tipoContrato: "Indefinido",
-            jornada: "Tiempo completo",
-            modalidad: "Presencial",
-            fechaPublicacion: "2023-05-28",
-            descripcionExtendida: "Buscamos un profesional en RRHH para coordinar procesos de selección y desarrollo del talento humano.",
-            educacionMinima: "Licenciatura en Recursos Humanos o Psicología",
-            experiencia: "3+ años",
-            idiomas: "Español",
-            rangoEdad: "26-38 años",
-            habilidades: ["Reclutamiento", "Evaluación", "Nóminas", "Legal Laboral"],
-            destacado: false,
-            nuevo: false
-          }
-        ];
-        
-        setTrabajos(dataEjemplo);
-        setCargando(false);
-        
-      } catch (err) {
-        setError(err.message);
-        setCargando(false);
-        console.error("Error al cargar trabajos:", err);
-      }
-    };
-
-    // Cargar aplicaciones simuladas
-    const cargarAplicaciones = () => {
-      const aplicacionesEjemplo = [
-        {
-          id: 1,
-          trabajoId: 1,
-          puesto: "Desarrollador Frontend React",
-          empresa: "Tech Solutions Inc.",
-          ubicacion: "Remoto",
-          fechaAplicacion: "2023-06-16",
-          estado: "cv_visto"
-        },
-        {
-          id: 2,
-          trabajoId: 3,
-          puesto: "Diseñador UX/UI",
-          empresa: "Creative Minds",
-          ubicacion: "Ciudad de Guatemala",
-          fechaAplicacion: "2023-06-14",
-          estado: "finalista"
-        },
-        {
-          id: 3,
-          trabajoId: 5,
-          puesto: "Especialista en Marketing Digital",
-          empresa: "Growth Hackers GT",
-          ubicacion: "Remoto",
-          fechaAplicacion: "2023-06-12",
-          estado: "postulado"
-        }
-      ];
-      setMisAplicaciones(aplicacionesEjemplo);
-    };
-
-    fetchTrabajos();
-    cargarAplicaciones();
+    cargarEmpleos();
+    cargarAreas();
   }, []);
+
+  // Cargar aplicaciones cuando se selecciona el tab
+  useEffect(() => {
+    if (activeTab === 'aplicaciones') {
+      cargarAplicaciones();
+    }
+  }, [activeTab]);
+
+  const cargarEmpleos = async () => {
+    try {
+      setCargando(true);
+      const response = await usuarioApi.obtenerEmpleos();
+      setTrabajos(response.empleos || []);
+    } catch (err) {
+      setError(err.message);
+      console.error("Error al cargar empleos:", err);
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  const cargarAreas = async () => {
+    try {
+      const response = await usuarioApi.obtenerAreas();
+      setAreas(response.areas || []);
+    } catch (err) {
+      console.error("Error al cargar áreas:", err);
+    }
+  };
+
+  const cargarAplicaciones = async () => {
+    try {
+      setCargandoAplicaciones(true);
+      const response = await usuarioApi.obtenerMisAplicaciones();
+      setMisAplicaciones(response.aplicaciones || []);
+    } catch (err) {
+      console.error("Error al cargar aplicaciones:", err);
+    } finally {
+      setCargandoAplicaciones(false);
+    }
+  };
 
   // Formatear fecha
   const formatFecha = (fecha) => {
@@ -263,9 +118,14 @@ const Usr = () => {
   };
 
   // Manejar clic en "Ver detalles y postularse"
-  const handleVerDetalles = (trabajo) => {
-    setTrabajoSeleccionado(trabajo);
-    setShowModal(true);
+  const handleVerDetalles = async (trabajo) => {
+    try {
+      const response = await usuarioApi.obtenerDetalleEmpleo(trabajo.id);
+      setTrabajoSeleccionado(response.empleo);
+      setShowModal(true);
+    } catch (err) {
+      alert('Error al cargar detalles del empleo: ' + err.message);
+    }
   };
 
   // Manejar cambio de archivo CV
@@ -280,32 +140,39 @@ const Usr = () => {
   };
 
   // Manejar aplicación a empleo
-  const handleAplicar = () => {
+  const handleAplicar = async () => {
     if (!archivoCV) {
       alert('Por favor seleccione su CV en formato PDF');
       return;
     }
 
-    // Simular envío de aplicación
-    const nuevaAplicacion = {
-      id: Date.now(),
-      trabajoId: trabajoSeleccionado.id,
-      puesto: trabajoSeleccionado.puesto,
-      empresa: trabajoSeleccionado.empresa,
-      ubicacion: trabajoSeleccionado.ubicacion,
-      fechaAplicacion: new Date().toISOString().split('T')[0],
-      estado: 'postulado'
-    };
-
-    setMisAplicaciones(prev => [...prev, nuevaAplicacion]);
-    setAplicacionExitosa(true);
-    
-    setTimeout(() => {
-      setShowModal(false);
-      setAplicacionExitosa(false);
-      setArchivoCV(null);
-      setTrabajoSeleccionado(null);
-    }, 2000);
+    try {
+      setEnviandoAplicacion(true);
+      
+      // Convertir PDF a base64
+      const pdfResponse = await usuarioApi.convertirPdfABase64(archivoCV);
+      
+      // Enviar aplicación
+      await usuarioApi.aplicarEmpleo(trabajoSeleccionado.id, pdfResponse.base64_content);
+      
+      setAplicacionExitosa(true);
+      
+      setTimeout(() => {
+        setShowModal(false);
+        setAplicacionExitosa(false);
+        setArchivoCV(null);
+        setTrabajoSeleccionado(null);
+        // Recargar aplicaciones si estamos en ese tab
+        if (activeTab === 'aplicaciones') {
+          cargarAplicaciones();
+        }
+      }, 2000);
+      
+    } catch (err) {
+      alert('Error al enviar aplicación: ' + err.message);
+    } finally {
+      setEnviandoAplicacion(false);
+    }
   };
 
   // Manejar eliminación de aplicación
@@ -314,18 +181,40 @@ const Usr = () => {
     setShowConfirmDelete(true);
   };
 
-  const confirmarEliminacion = () => {
-    setMisAplicaciones(prev => prev.filter(app => app.id !== aplicacionAEliminar.id));
-    setShowConfirmDelete(false);
-    setAplicacionAEliminar(null);
+  const confirmarEliminacion = async () => {
+    try {
+      await usuarioApi.cancelarAplicacion(aplicacionAEliminar.id);
+      setShowConfirmDelete(false);
+      setAplicacionAEliminar(null);
+      cargarAplicaciones(); // Recargar la lista
+    } catch (err) {
+      alert('Error al cancelar aplicación: ' + err.message);
+    }
   };
 
   // Buscar por área
-  const buscarPorArea = () => {
-    if (filtroArea && filtroArea !== 'Todas las áreas') {
-      // La búsqueda se maneja automáticamente por el filtro
-      console.log(`Buscando en área: ${filtroArea}`);
+  const buscarPorArea = async () => {
+    if (filtroArea && filtroArea !== 'todas') {
+      try {
+        setCargando(true);
+        const response = await usuarioApi.buscarPorArea(filtroArea);
+        setTrabajos(response.empleos || []);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setCargando(false);
+      }
+    } else {
+      cargarEmpleos();
     }
+  };
+
+  // Formatear salario
+  const formatearSalario = (sueldo) => {
+    return new Intl.NumberFormat('es-GT', {
+      style: 'currency',
+      currency: 'GTQ'
+    }).format(sueldo);
   };
 
   return (
@@ -387,8 +276,9 @@ const Usr = () => {
                     value={filtroArea}
                     onChange={(e) => setFiltroArea(e.target.value)}
                   >
-                    {areas.map((area, index) => (
-                      <option key={index} value={area}>{area}</option>
+                    <option value="">Todas las áreas</option>
+                    {areas.map((area) => (
+                      <option key={area.id} value={area.id}>{area.nombre}</option>
                     ))}
                   </Form.Select>
                   <Button variant="outline-primary" onClick={buscarPorArea}>
@@ -406,6 +296,7 @@ const Usr = () => {
               setBusqueda('');
               setFiltroUbicacion('');
               setFiltroArea('');
+              cargarEmpleos();
             }}>
               <FaFilter className="me-2" /> Limpiar filtros
             </Button>
@@ -425,7 +316,7 @@ const Usr = () => {
           {error && (
             <div className="alert alert-danger text-center">
               <strong>Error al cargar las ofertas:</strong> {error}
-              <Button variant="link" onClick={() => window.location.reload()}>
+              <Button variant="link" onClick={() => cargarEmpleos()}>
                 Intentar nuevamente
               </Button>
             </div>
@@ -438,7 +329,7 @@ const Usr = () => {
                 <h5 className="m-0">
                   {trabajosFiltrados.length} {trabajosFiltrados.length === 1 ? 'oferta' : 'ofertas'} encontradas
                 </h5>
-                <small className="text-muted">Ordenar por: <Button variant="link" size="sm">Más recientes</Button></small>
+                <small className="text-muted">Ordenados por más recientes</small>
               </div>
               
               {/* Listado de trabajos */}
@@ -447,49 +338,37 @@ const Usr = () => {
                   <Col key={trabajo.id}>
                     <Card className="h-100 shadow-sm border-0 hover-effect">
                       <Card.Body className="position-relative">
-                        {/* Badges destacados */}
-                        {trabajo.destacado && (
-                          <Badge bg="warning" text="dark" className="position-absolute top-0 start-0 m-2">
-                            <FaStar className="me-1" /> Destacado
-                          </Badge>
-                        )}
-                        {trabajo.nuevo && (
-                          <Badge bg="success" className="position-absolute top-0 end-0 m-2">
-                            Nuevo
-                          </Badge>
-                        )}
                         
-                        <Card.Title className="mt-3">{trabajo.puesto}</Card.Title>
+                        <Card.Title className="mt-3">{trabajo.nombre_puesto}</Card.Title>
                         <Card.Subtitle className="mb-3 text-primary">
                           {trabajo.empresa}
                         </Card.Subtitle>
                         
                         <div className="d-flex align-items-center mb-2 text-muted">
                           <FaMapMarkerAlt className="me-2" />
-                          <small>{trabajo.ubicacion}</small>
+                          <small>{trabajo.area_trabajo}</small>
                         </div>
                         
                         <div className="d-flex align-items-center mb-2 text-success">
                           <FaMoneyBillWave className="me-2" />
-                          <strong>{trabajo.sueldo}</strong>
-                        </div>
-                        
-                        <div className="d-flex align-items-center mb-3 text-muted">
-                          <FaClock className="me-2" />
-                          <small>{formatFecha(trabajo.fechaPublicacion)}</small>
+                          <strong>{formatearSalario(trabajo.sueldo)}</strong>
                         </div>
                         
                         <div className="mb-3">
-                          {trabajo.habilidades.map((hab, index) => (
-                            <Badge key={index} bg="light" text="dark" className="me-1 mb-1">
-                              {hab}
-                            </Badge>
-                          ))}
+                          <Badge bg="light" text="dark" className="me-1 mb-1">
+                            {trabajo.tipo_contrato}
+                          </Badge>
+                          <Badge bg="light" text="dark" className="me-1 mb-1">
+                            {trabajo.jornada_laboral}
+                          </Badge>
+                          <Badge bg="light" text="dark" className="me-1 mb-1">
+                            {trabajo.modalidad_trabajo}
+                          </Badge>
                         </div>
                         
-                        <Badge bg="light" text="dark" className="d-block mb-3">
-                          {trabajo.jornada} • {trabajo.area}
-                        </Badge>
+                        <p className="text-muted small">
+                          {trabajo.descripcion?.substring(0, 100)}...
+                        </p>
                       </Card.Body>
                       <Card.Footer className="bg-white border-0">
                         <Button 
@@ -524,6 +403,7 @@ const Usr = () => {
                   setBusqueda('');
                   setFiltroUbicacion('');
                   setFiltroArea('');
+                  cargarEmpleos();
                 }}
               >
                 Mostrar todas las ofertas
@@ -539,7 +419,12 @@ const Usr = () => {
             <p className="text-muted">Aquí puedes ver el estado de todas tus postulaciones</p>
           </div>
 
-          {misAplicaciones.length === 0 ? (
+          {cargandoAplicaciones ? (
+            <div className="text-center py-5">
+              <Spinner animation="border" variant="primary" />
+              <p className="mt-3">Cargando aplicaciones...</p>
+            </div>
+          ) : misAplicaciones.length === 0 ? (
             <div className="text-center py-5">
               <FaFileUpload size={60} className="text-muted mb-3" />
               <h4>No tienes aplicaciones todavía</h4>
@@ -572,22 +457,24 @@ const Usr = () => {
                       </td>
                       <td>
                         <FaCalendarAlt className="me-1" />
-                        {new Date(aplicacion.fechaAplicacion).toLocaleDateString()}
+                        {new Date(aplicacion.fecha_aplicacion).toLocaleDateString()}
                       </td>
                       <td>
-                        <Badge bg={estadosAplicacion[aplicacion.estado].variant}>
-                          {estadosAplicacion[aplicacion.estado].text}
+                        <Badge bg={estadosAplicacion[aplicacion.estado]?.variant || 'secondary'}>
+                          {estadosAplicacion[aplicacion.estado]?.text || aplicacion.estado}
                         </Badge>
                       </td>
                       <td>
-                        <Button
-                          variant="outline-danger"
-                          size="sm"
-                          onClick={() => handleEliminarAplicacion(aplicacion)}
-                        >
-                          <FaTrash className="me-1" />
-                          Eliminar
-                        </Button>
+                        {aplicacion.estado !== 'cancelado' && (
+                          <Button
+                            variant="outline-danger"
+                            size="sm"
+                            onClick={() => handleEliminarAplicacion(aplicacion)}
+                          >
+                            <FaTrash className="me-1" />
+                            Cancelar
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -614,54 +501,47 @@ const Usr = () => {
               
               <Row>
                 <Col md={8}>
-                  <h3>{trabajoSeleccionado.puesto}</h3>
+                  <h3>{trabajoSeleccionado.nombre_puesto}</h3>
                   <h5 className="text-primary mb-3">{trabajoSeleccionado.empresa}</h5>
                   
                   <Row className="mb-3">
                     <Col sm={6}>
                       <div className="mb-2">
                         <FaMapMarkerAlt className="me-2 text-muted" />
-                        <strong>Ubicación:</strong> {trabajoSeleccionado.ubicacionFisica}
+                        <strong>Ubicación:</strong> {trabajoSeleccionado.direccion_empresa}
                       </div>
                       <div className="mb-2">
                         <FaMoneyBillWave className="me-2 text-muted" />
-                        <strong>Sueldo:</strong> {trabajoSeleccionado.sueldo} mensual
+                        <strong>Sueldo:</strong> {formatearSalario(trabajoSeleccionado.sueldo)} mensual
                       </div>
                       <div className="mb-2">
                         <FaBuilding className="me-2 text-muted" />
-                        <strong>Tipo de contrato:</strong> {trabajoSeleccionado.tipoContrato}
+                        <strong>Tipo de contrato:</strong> {trabajoSeleccionado.tipo_contrato}
                       </div>
                     </Col>
                     <Col sm={6}>
                       <div className="mb-2">
                         <FaClock className="me-2 text-muted" />
-                        <strong>Jornada:</strong> {trabajoSeleccionado.jornada}
+                        <strong>Jornada:</strong> {trabajoSeleccionado.jornada_laboral}
                       </div>
                       <div className="mb-2">
-                        <strong>Modalidad:</strong> {trabajoSeleccionado.modalidad}
+                        <strong>Modalidad:</strong> {trabajoSeleccionado.modalidad_trabajo}
+                      </div>
+                      <div className="mb-2">
+                        <strong>Área:</strong> {trabajoSeleccionado.area_trabajo}
                       </div>
                     </Col>
                   </Row>
 
                   <h5>Descripción del puesto</h5>
-                  <p>{trabajoSeleccionado.descripcionExtendida}</p>
+                  <p>{trabajoSeleccionado.descripcion}</p>
 
-                  <h5>Requerimientos</h5>
-                  <ul>
-                    <li><FaGraduationCap className="me-2" /><strong>Educación:</strong> {trabajoSeleccionado.educacionMinima}</li>
-                    <li><strong>Experiencia:</strong> {trabajoSeleccionado.experiencia}</li>
-                    <li><FaLanguage className="me-2" /><strong>Idiomas:</strong> {trabajoSeleccionado.idiomas}</li>
-                    <li><FaBirthdayCake className="me-2" /><strong>Edad:</strong> {trabajoSeleccionado.rangoEdad}</li>
-                  </ul>
-
-                  <h5>Habilidades requeridas</h5>
-                  <div className="mb-3">
-                    {trabajoSeleccionado.habilidades.map((hab, index) => (
-                      <Badge key={index} bg="primary" className="me-1 mb-1">
-                        {hab}
-                      </Badge>
-                    ))}
-                  </div>
+                  {trabajoSeleccionado.requerimientos && (
+                    <>
+                      <h5>Requerimientos</h5>
+                      <p>{trabajoSeleccionado.requerimientos}</p>
+                    </>
+                  )}
                 </Col>
                 
                 <Col md={4}>
@@ -676,6 +556,7 @@ const Usr = () => {
                           type="file"
                           accept=".pdf"
                           onChange={handleArchivoChange}
+                          disabled={enviandoAplicacion || aplicacionExitosa}
                         />
                         {archivoCV && (
                           <small className="text-success">
@@ -689,9 +570,18 @@ const Usr = () => {
                         variant="primary" 
                         className="w-100"
                         onClick={handleAplicar}
-                        disabled={aplicacionExitosa}
+                        disabled={aplicacionExitosa || enviandoAplicacion}
                       >
-                        {aplicacionExitosa ? 'Aplicación Enviada ✓' : 'Enviar Aplicación'}
+                        {enviandoAplicacion ? (
+                          <>
+                            <Spinner size="sm" className="me-2" />
+                            Enviando...
+                          </>
+                        ) : aplicacionExitosa ? (
+                          'Aplicación Enviada ✓'
+                        ) : (
+                          'Enviar Aplicación'
+                        )}
                       </Button>
                     </Card.Body>
                   </Card>
@@ -705,25 +595,25 @@ const Usr = () => {
       {/* MODAL: CONFIRMAR ELIMINACIÓN */}
       <Modal show={showConfirmDelete} onHide={() => setShowConfirmDelete(false)}>
         <Modal.Header closeButton>
-          <Modal.Title>Confirmar Eliminación</Modal.Title>
+          <Modal.Title>Confirmar Cancelación</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           {aplicacionAEliminar && (
             <>
-              <p>¿Estás seguro de que deseas eliminar tu candidatura para el puesto de:</p>
+              <p>¿Estás seguro de que deseas cancelar tu candidatura para el puesto de:</p>
               <p><strong>{aplicacionAEliminar.puesto}</strong> en <strong>{aplicacionAEliminar.empresa}</strong>?</p>
               <Alert variant="warning">
-                <small>Esta acción no se puede deshacer.</small>
+                <small>Esta acción marcará tu aplicación como cancelada.</small>
               </Alert>
             </>
           )}
         </Modal.Body>
         <Modal.Footer>
           <Button variant="secondary" onClick={() => setShowConfirmDelete(false)}>
-            Cancelar
+            No, mantener
           </Button>
           <Button variant="danger" onClick={confirmarEliminacion}>
-            Sí, eliminar
+            Sí, cancelar aplicación
           </Button>
         </Modal.Footer>
       </Modal>

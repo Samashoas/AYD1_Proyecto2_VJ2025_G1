@@ -8,6 +8,20 @@ const handleResponse = async (response) => {
   return response.json();
 };
 
+// Función para obtener el token del localStorage
+const getToken = () => {
+  return localStorage.getItem('empresa_token');
+};
+
+// Headers con autenticación
+const getAuthHeaders = () => {
+  const token = getToken();
+  return {
+    'Content-Type': 'application/json',
+    'Authorization': token ? `Bearer ${token}` : ''
+  };
+};
+
 // Servicios de autenticación y registro para empresas
 export const empresaAuth = {
   // Registro de empresa  
@@ -66,55 +80,73 @@ export const girosNegocio = [
 
 export const empleosEmpresaApi = {
   // Obtener catálogos para el formulario
-  obtenerCatalogos: async (token) => {
+  obtenerCatalogos: async () => {
     const response = await fetch(`${API_BASE_URL}/empresa/catalogos`, {
-      headers: { 'Authorization': `Bearer ${token}` }
+      headers: getAuthHeaders()
     });
     return handleResponse(response);
   },
 
   // Publicar nuevo empleo
-  publicarEmpleo: async (token, datosEmpleo) => {
+  publicarEmpleo: async (datosEmpleo) => {
     const response = await fetch(`${API_BASE_URL}/empresa/empleo/publicar`, {
       method: 'POST',
-      headers: { 
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      },
+      headers: getAuthHeaders(),
       body: JSON.stringify(datosEmpleo)
     });
     return handleResponse(response);
   },
 
   // Obtener historial de empleos
-  obtenerHistorial: async (token) => {
+  obtenerHistorial: async () => {
     const response = await fetch(`${API_BASE_URL}/empresa/empleos/historial`, {
-      headers: { 'Authorization': `Bearer ${token}` }
+      headers: getAuthHeaders()
     });
     return handleResponse(response);
   }
 };
 
-// Servicios de aplicaciones (placeholder para después)
+// Servicios de aplicaciones
 export const aplicacionesEmpresaApi = {
-  // TODO: Implementar después
-  obtenerAplicaciones: async (token) => {
-    // Implementaremos esto después
-    throw new Error('Funcionalidad no implementada aún');
+  // Obtener todas las aplicaciones recibidas
+  obtenerAplicaciones: async () => {
+    const response = await fetch(`${API_BASE_URL}/empresa/aplicaciones`, {
+      headers: getAuthHeaders()
+    });
+    return handleResponse(response);
   },
 
-  verCV: async (token, aplicacionId) => {
-    // Implementaremos esto después
-    throw new Error('Funcionalidad no implementada aún');
+  // Ver CV y marcarlo automáticamente como visto
+  verCV: async (aplicacionId) => {
+    const response = await fetch(`${API_BASE_URL}/empresa/aplicacion/${aplicacionId}/cv`, {
+      headers: getAuthHeaders()
+    });
+    return handleResponse(response);
   },
 
-  marcarFinalista: async (token, aplicacionId) => {
-    // Implementaremos esto después
-    throw new Error('Funcionalidad no implementada aún');
+  // Marcar aplicante como finalista
+  marcarFinalista: async (aplicacionId) => {
+    const response = await fetch(`${API_BASE_URL}/empresa/aplicacion/${aplicacionId}/finalista`, {
+      method: 'PUT',
+      headers: getAuthHeaders()
+    });
+    return handleResponse(response);
   },
 
-  finalizarProceso: async (token, aplicacionId) => {
-    // Implementaremos esto después
-    throw new Error('Funcionalidad no implementada aún');
+  // Finalizar proceso (marcar como no apto)
+  finalizarProceso: async (aplicacionId) => {
+    const response = await fetch(`${API_BASE_URL}/empresa/aplicacion/${aplicacionId}/finalizar`, {
+      method: 'PUT',
+      headers: getAuthHeaders()
+    });
+    return handleResponse(response);
+  },
+
+  // Obtener detalles completos de una aplicación
+  obtenerDetalles: async (aplicacionId) => {
+    const response = await fetch(`${API_BASE_URL}/empresa/aplicacion/${aplicacionId}/detalles`, {
+      headers: getAuthHeaders()
+    });
+    return handleResponse(response);
   }
 };

@@ -1,6 +1,5 @@
 const API_BASE_URL = 'http://127.0.0.1:5000/api';
 
-// Utilidad para manejar respuestas
 const handleResponse = async (response) => {
   if (!response.ok) {
     const error = await response.json().catch(() => ({ error: 'Error del servidor' }));
@@ -9,14 +8,14 @@ const handleResponse = async (response) => {
   return response.json();
 };
 
-// Servicios de autenticación del admin
+// Servicios de autenticación para administradores (NO CAMBIAR - YA FUNCIONA)
 export const adminAuth = {
   // Primer paso del login
-  loginStep1: async (correo, passw) => {
-    const response = await fetch(`${API_BASE_URL}/admin/login/step1`, {
+  loginStep1: async (email, password) => {
+    const response = await fetch(`${API_BASE_URL}/login/admin/step1`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ correo, passw })
+      body: JSON.stringify({ correo: email, passw: password })
     });
     return handleResponse(response);
   },
@@ -26,37 +25,20 @@ export const adminAuth = {
     const formData = new FormData();
     formData.append('file', file);
     
-    const response = await fetch(`${API_BASE_URL}/admin/login/step2`, {
+    const response = await fetch(`${API_BASE_URL}/login/admin/step2`, {
       method: 'POST',
-      headers: { 'Authorization': `Bearer ${tempToken}` },
+      headers: {
+        'Authorization': `Bearer ${tempToken}`
+      },
       body: formData
     });
-    return handleResponse(response);
-  },
-
-  // Segundo paso con contraseña encriptada
-  loginStep2WithPassword: async (tempToken, encryptedPassword) => {
-    const response = await fetch(`${API_BASE_URL}/admin/login/step2`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${tempToken}` 
-      },
-      body: JSON.stringify({ encrypted_password: encryptedPassword })
-    });
-    return handleResponse(response);
-  },
-
-  // Obtener contraseña encriptada (para testing)
-  getEncryptedPassword: async () => {
-    const response = await fetch(`${API_BASE_URL}/admin/get-encrypted-password`);
     return handleResponse(response);
   }
 };
 
-// Servicios de empresas
+// APIs para gestión de empresas
 export const empresasApi = {
-  // Obtener empresas pendientes
+  // Obtener empresas pendientes de aprobación
   getPendientes: async (token) => {
     const response = await fetch(`${API_BASE_URL}/admin/empresas/pendientes`, {
       headers: { 'Authorization': `Bearer ${token}` }
@@ -64,7 +46,7 @@ export const empresasApi = {
     return handleResponse(response);
   },
 
-  // Obtener empresas aceptadas
+  // Obtener empresas ya aceptadas
   getAceptadas: async (token) => {
     const response = await fetch(`${API_BASE_URL}/admin/empresas/aceptadas`, {
       headers: { 'Authorization': `Bearer ${token}` }
@@ -72,20 +54,33 @@ export const empresasApi = {
     return handleResponse(response);
   },
 
-  // Aprobar/rechazar empresa
-  aprobar: async (token, empresaId, aceptar) => {
+  // Aprobar una empresa
+  aprobar: async (token, empresaId) => {
     const response = await fetch(`${API_BASE_URL}/admin/empresas/${empresaId}/aprobar`, {
       method: 'PUT',
       headers: { 
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}` 
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ aceptar })
+      body: JSON.stringify({ aceptar: true })
     });
     return handleResponse(response);
   },
 
-  // Dar de baja empresa
+  // Rechazar una empresa
+  rechazar: async (token, empresaId) => {
+    const response = await fetch(`${API_BASE_URL}/admin/empresas/${empresaId}/aprobar`, {
+      method: 'PUT',
+      headers: { 
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ aceptar: false })
+    });
+    return handleResponse(response);
+  },
+
+  // Dar de baja una empresa
   darDeBaja: async (token, empresaId) => {
     const response = await fetch(`${API_BASE_URL}/admin/empresas/${empresaId}/dar-baja`, {
       method: 'PUT',
@@ -95,9 +90,9 @@ export const empresasApi = {
   }
 };
 
-// Servicios de usuarios
+// APIs para gestión de usuarios
 export const usuariosApi = {
-  // Obtener usuarios
+  // Obtener todos los usuarios
   getUsuarios: async (token) => {
     const response = await fetch(`${API_BASE_URL}/admin/usuarios`, {
       headers: { 'Authorization': `Bearer ${token}` }
@@ -105,7 +100,7 @@ export const usuariosApi = {
     return handleResponse(response);
   },
 
-  // Dar de baja usuario
+  // Dar de baja un usuario
   darDeBaja: async (token, usuarioId) => {
     const response = await fetch(`${API_BASE_URL}/admin/usuarios/${usuarioId}/dar-baja`, {
       method: 'PUT',
@@ -115,8 +110,9 @@ export const usuariosApi = {
   }
 };
 
+// APIs para reportes
 export const reportesApi = {
-  // Top 3 empresas con más empleos
+  // Top 3 empresas con más empleos publicados
   getEmpresasMasEmpleos: async (token) => {
     const response = await fetch(`${API_BASE_URL}/admin/reportes/empresas-mas-empleos`, {
       headers: { 'Authorization': `Bearer ${token}` }
@@ -124,7 +120,7 @@ export const reportesApi = {
     return handleResponse(response);
   },
 
-  // Áreas más buscadas
+  // Áreas de trabajo más buscadas
   getAreasMasBuscadas: async (token) => {
     const response = await fetch(`${API_BASE_URL}/admin/reportes/areas-mas-buscadas`, {
       headers: { 'Authorization': `Bearer ${token}` }
@@ -132,7 +128,7 @@ export const reportesApi = {
     return handleResponse(response);
   },
 
-  // Estado de empresas (pie chart)
+  // Estado de empresas (aprobadas vs pendientes vs inactivas)
   getEstadoEmpresas: async (token) => {
     const response = await fetch(`${API_BASE_URL}/admin/reportes/estado-empresas`, {
       headers: { 'Authorization': `Bearer ${token}` }
@@ -140,7 +136,7 @@ export const reportesApi = {
     return handleResponse(response);
   },
 
-  // Top empleos con más aplicaciones
+  // Top 3 empleos con más aplicaciones
   getEmpleosMasAplicaciones: async (token) => {
     const response = await fetch(`${API_BASE_URL}/admin/reportes/empleos-mas-aplicaciones`, {
       headers: { 'Authorization': `Bearer ${token}` }

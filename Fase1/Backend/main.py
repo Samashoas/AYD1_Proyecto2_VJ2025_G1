@@ -1,7 +1,4 @@
 from functools import wraps
-import hashlib
-import base64
-import secrets
 from flask import Flask, request, jsonify, Response
 from flask_cors import CORS
 from flask_sqlalchemy import SQLAlchemy
@@ -11,6 +8,9 @@ from sqlalchemy import create_engine
 from sqlalchemy import func
 from datetime import datetime, timedelta
 from sqlalchemy.exc import IntegrityError
+import hashlib  
+import secrets  
+import base64   
 
 DB_USER = "root"
 DB_PASSWORD = "1234"
@@ -21,7 +21,9 @@ DB_NAME = "TechTrabajo"
 engine = create_engine(f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}")
 
 app = Flask(__name__)
-CORS(app)
+CORS(app, origins=['http://localhost:5173', 'http://127.0.0.1:5173'], 
+     methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+     allow_headers=['Content-Type', 'Authorization'])
 app.config['SQLALCHEMY_DATABASE_URI'] = f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['JWT_SECRET_KEY'] = 'clave_super_secreta'
@@ -358,24 +360,24 @@ def verify_encrypted_password(encrypted_password):
 
 # ---------- Endpoints simplificados para admin ----------
 
-@app.route('/api/admin/login/step1', methods=['POST'])
+@app.route('/api/login/admin/step1', methods=['POST'])
 def admin_login_step1():
     try:
         data = request.get_json()
         
         if not data or 'correo' not in data or 'passw' not in data:
-            return jsonify({"error": "correo y contraseña son requeridos"}), 400
+            return jsonify({'error': 'Correo y contraseña son requeridos'}), 400
         
         correo = data['correo']
         passw = data['passw']
         
         # Validar credenciales básicas
         if correo != ADMIN_EMAIL or passw != ADMIN_PASSWORD:
-            return jsonify({"error": "Credenciales incorrectas"}), 401
+            return jsonify({'error': 'Credenciales incorrectas'}), 401
         
         # Generar token temporal simple
         temp_token = secrets.token_urlsafe(32)
-        expiry = datetime.utcnow() + timedelta(minutes=55)
+        expiry = datetime.utcnow() + timedelta(minutes=10)
         
         # Guardar en almacén temporal
         admin_temp_tokens[temp_token] = {
@@ -388,36 +390,37 @@ def admin_login_step1():
             "message": "Primer paso completado. Suba el archivo auth.ayd1",
             "temp_token": temp_token,
             "expires_in": "10 minutos",
-            "next_step": "/api/admin/login/step2"
+            "next_step": "/api/login/admin/step2"
         }), 200
         
     except Exception as e:
         return jsonify({'error': f'Error: {str(e)}'}), 500
 
-@app.route('/api/admin/login/step2', methods=['POST'])
+
+@app.route('/api/login/admin/step2', methods=['POST'])
 def admin_login_step2():
     try:
         # Obtener token temporal del header
         auth_header = request.headers.get('Authorization')
         if not auth_header or not auth_header.startswith('Bearer '):
-            return jsonify({"error": "Token temporal requerido"}), 401
+            return jsonify({'error': 'Token temporal requerido'}), 401
         
         temp_token = auth_header.split(' ')[1]
         
         # Verificar token temporal
         if temp_token not in admin_temp_tokens:
-            return jsonify({"error": "Token temporal inválido"}), 401
+            return jsonify({'error': 'Token temporal inválido'}), 401
         
         token_data = admin_temp_tokens[temp_token]
         
         # Verificar expiración
         if datetime.utcnow() > token_data['expires']:
             del admin_temp_tokens[temp_token]
-            return jsonify({"error": "Token temporal expirado"}), 401
+            return jsonify({'error': 'Token temporal expirado'}), 401
         
         # Verificar que sea paso 1
         if token_data['step'] != 1:
-            return jsonify({"error": "Paso inválido"}), 401
+            return jsonify({'error': 'Paso inválido'}), 400
         
         # Procesar archivo o contraseña encriptada
         encrypted_password = None
@@ -425,37 +428,31 @@ def admin_login_step2():
         if 'file' in request.files:
             file = request.files['file']
             if file.filename != 'auth.ayd1':
-                return jsonify({"error": "El archivo debe llamarse 'auth.ayd1'"}), 400
+                return jsonify({'error': 'El archivo debe llamarse auth.ayd1'}), 400
             encrypted_password = file.read().decode('utf-8').strip()
             
         elif request.is_json:
             data = request.get_json()
             if 'encrypted_password' not in data:
-                return jsonify({"error": "Se requiere 'encrypted_password' o archivo"}), 400
+                return jsonify({'error': 'Contraseña encriptada requerida'}), 400
             encrypted_password = data['encrypted_password']
             
         else:
-            return jsonify({"error": "Se requiere archivo auth.ayd1 o encrypted_password"}), 400
+            return jsonify({'error': 'Archivo o contraseña encriptada requerida'}), 400
         
         # Verificar contraseña encriptada
         if not verify_encrypted_password(encrypted_password):
-            return jsonify({"error": "Contraseña del archivo incorrecta"}), 401
+            return jsonify({'error': 'Contraseña encriptada incorrecta'}), 401
         
         # Limpiar token temporal
         del admin_temp_tokens[temp_token]
         
-        # Crear token JWT final (más simple)
-        admin_data = {
-            'correo': token_data['correo'],
-            'role': 'admin',
-            'authenticated': True
-        }
-        
+        # Crear token JWT final
         final_token = create_access_token(
-            identity='admin',  # Antes metía un objeto y ahora solo un string
+            identity='admin',
             expires_delta=timedelta(hours=8),
-            additional_claims={  # <- DATOS ADICIONALES VAN AQUÍ
-                'correo': admin_data['correo'],
+            additional_claims={
+                'correo': token_data['correo'],
                 'role': 'admin',
                 'authenticated': True,
                 'login_time': datetime.utcnow().isoformat()
@@ -475,7 +472,7 @@ def admin_login_step2():
         
     except Exception as e:
         return jsonify({'error': f'Error: {str(e)}'}), 500
-
+    
 # Esta se puede borrar después, sólo es para progbar en postman.
 @app.route('/api/admin/get-encrypted-password', methods=['GET'])
 def get_encrypted_password():
