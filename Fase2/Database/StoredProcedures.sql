@@ -4,6 +4,8 @@ CREATE PROCEDURE sp_register_new_user(
     IN p_telefono VARCHAR(15),
     IN p_correo VARCHAR(50),
     IN p_pass VARCHAR(100),
+    IN p_foto MEDIUMBLOB,
+    IN p_dpi MEDIUMBLOB,
     IN p_nombre VARCHAR(50),
     IN p_apellido VARCHAR(50),
     IN p_cui BIGINT,
@@ -13,8 +15,8 @@ CREATE PROCEDURE sp_register_new_user(
 )
 BEGIN 
 	-- Insertar info de usuarios
-    INSERT INTO INFO_USUARIOS(telefono, correo, passw)
-    VALUES (p_telefono, p_correo, p_pass);
+    INSERT INTO INFO_USUARIOS(telefono, correo, passw, foto, dpi)
+    VALUES (p_telefono, p_correo, p_pass, p_foto, p_dpi);
     
     -- Insertar usuarios
     INSERT INTO USUARIOS(nombre, apellido, cui, genero, direccion, fecha_nacimiento, id_InfoUsuario)
