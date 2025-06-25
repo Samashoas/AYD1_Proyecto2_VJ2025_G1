@@ -1,0 +1,36 @@
+
+{
+    "telefono": "55667788",
+    "correo": "usuarioA@ejemplo.com",
+    "passw": "ContrA1",
+    "nombre": "José Antonio",
+    "apellido": "Castro Padilla",
+    "cui": 2234567891128,
+    "genero": "hombre",
+    "direccion": "Zona 4, Ciudad de Guatemala",
+    "fecha_nacimiento": "2003-02-09"
+}
+
+{
+    "telefono": "66778899",
+    "correo": "usuarioB@ejemplo.com",
+    "passw": "ContrB1",
+    "nombre": "Juan José",
+    "apellido": "Lopez Perez",
+    "cui": 2234567893128,
+    "genero": "hombre",
+    "direccion": "Zona 5, Ciudad de Guatemala",
+    "fecha_nacimiento": "2003-02-10"
+}
+
+{
+    "telefono": "11223344",
+    "correo": "usuarioC@ejemplo.com",
+    "passw": "ContrC1",
+    "nombre": "Pedro Luis",
+    "apellido": "Pérez Lopez",
+    "cui": 2234567892128,
+    "genero": "hombre",
+    "direccion": "Zona 6, Ciudad de Guatemala",
+    "fecha_nacimiento": "2003-02-10"
+}
