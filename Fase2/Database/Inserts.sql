@@ -63,3 +63,27 @@ VALUES
 ('COMPRAS'),
 ('SISTEMAS'),
 ('LEGAL');
+
+INSERT INTO CATEGORIAS_REPORTES_EMPRESAS (categoria) VALUES 
+('Acoso laboral'),
+('Discriminación'),
+('Fraude o estafa'),
+('Incumplimiento de contrato'),
+('Ambiente tóxico'),
+('Trabajo no remunerado'),
+('Ofertas engañosas'),
+('Falsificación de información'),
+('Explotación laboral'),
+('Otro');
+
+INSERT INTO CATEGORIA_REPORTE_USUARIOS (categoria) VALUES 
+('Comportamiento inapropiado'),
+('Lenguaje ofensivo'),
+('Acoso'),
+('Suplantación de identidad'),
+('Spam'),
+('Contenido falso'),
+('Conducta sospechosa'),
+('Violación de términos'),
+('Discriminación'),
+('Otro');
