@@ -30,6 +30,7 @@ CREATE PROCEDURE sp_register_new_company(
     IN p_direccion TEXT,
     IN P_correo VARCHAR(50),
     IN p_pass VARCHAR(100),
+    IN p_foto MEDIUMBLOB,
     IN p_IdGiro INT,
     IN p_telefono VARCHAR(15)
 )
@@ -44,8 +45,8 @@ BEGIN
 		SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'El id del giro de negocio no existe';
 	ELSE
-		INSERT INTO EMPRESA(nombre, nit, direccion, telefono, correo, passw, id_GiroNegocio)
-		VALUES (p_nombre, p_nit, p_direccion, p_telefono, p_correo, p_pass, p_IDGiro);
+		INSERT INTO EMPRESA(nombre, nit, direccion, telefono, correo, passw, foto, id_GiroNegocio)
+		VALUES (p_nombre, p_nit, p_direccion, p_telefono, p_correo, p_pass, p_foto, p_IDGiro);
 	END IF;
 END;
 //
