@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS EMPLEO(
     nombre_puesto VARCHAR(50) NOT NULL,
     sueldo DECIMAL(16,2) NOT NULL,
 	descripccion TEXT NOT NULL,
+    fecha_publicacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     id_TipoContrato INT NOT NULL, FOREIGN KEY (id_TipoContrato) REFERENCES TIPO_CONTRATO(id),
     id_JornadaLaboral INT NOT NULL, FOREIGN KEY (id_JornadaLaboral) REFERENCES JORNADA_LABORAL(id),
     id_ModalidadTrabajo INT NOT NULL, FOREIGN KEY (id_ModalidadTrabajo) REFERENCES MODALIDAD_TRABAJO(id),
@@ -93,4 +94,18 @@ CREATE TABLE IF NOT EXISTS APLICACION_EMPLEO(
     cv_aplicante MEDIUMBLOB NOT NULL,
     EstadoCV ENUM('no visto', 'visto') NOT NULL DEFAULT 'no visto',
     EstadoAplicacion ENUM('en proceso', 'finalista', 'cancelado', 'Finalizado') NOT NULL DEFAULT 'en proceso'
+);
+
+-- Tablas agregadas para la fase 2
+
+CREATE TABLE IF NOT EXISTS CALIFICACION_EMPRESA(
+	id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    calificación INT NOT NULL, CHECK(calificacion BETWEEN 0 AND 50),
+    descripccion TEXT NOT NULL,
+    id_Empresa INT NOT NULL, FOREIGN KEY (id_Empresa) REFERENCES EMPRESA(id)
+);
+
+CREATE TABLE IF NOT EXISTS CATEGORIAS_REPORTES(
+	id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    categoria VARCHAR(30)
 );
