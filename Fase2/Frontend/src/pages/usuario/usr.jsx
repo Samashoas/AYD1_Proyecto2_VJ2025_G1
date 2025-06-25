@@ -11,6 +11,8 @@ import {
 import { usuarioApi, empleosUsuarioApi, aplicacionesUsuarioApi } from '../../services/usrApi';
 
 
+// tenemos que realizar lo de editar perfil, que aparezca un boton que diga perfil y que pueda editar su perfil
+
 const Usr = () => {
   const navigate = useNavigate();
   const [trabajos, setTrabajos] = useState([]);
