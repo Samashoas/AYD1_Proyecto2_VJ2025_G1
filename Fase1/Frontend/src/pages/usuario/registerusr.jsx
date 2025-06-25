@@ -1,24 +1,26 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Form, Button, Alert, Container, Row, Col, Card, FloatingLabel } from 'react-bootstrap';
+import { Form, Button, Alert, Container, Row, Col, Card, FloatingLabel, Spinner } from 'react-bootstrap';
 import { FaUser, FaLock, FaEnvelope, FaIdCard, FaVenusMars, FaMapMarkerAlt, FaPhone, FaCalendarAlt } from 'react-icons/fa';
+import { usuarioApi } from '../../services/usrApi';
 
 const RegisterUsuario = () => {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     nombre: '',
-    apellidos: '',
+    apellido: '',
     cui: '',
     genero: '',
     direccion: '',
     telefono: '',
     fechaNacimiento: '',
-    email: '',
+    correo: '',
     password: '',
     confirmPassword: ''
   });
   const [errors, setErrors] = useState({});
   const [success, setSuccess] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -33,17 +35,17 @@ const RegisterUsuario = () => {
     const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{8,}$/;
 
     if (!formData.nombre.trim()) newErrors.nombre = 'Nombre es requerido';
-    if (!formData.apellidos.trim()) newErrors.apellidos = 'Apellidos son requeridos';
+    if (!formData.apellido.trim()) newErrors.apellido = 'Apellidos son requeridos';
     if (!formData.cui.trim()) newErrors.cui = 'CUI es requerido';
     if (!formData.genero) newErrors.genero = 'Género es requerido';
     if (!formData.direccion.trim()) newErrors.direccion = 'Dirección es requerida';
     if (!formData.telefono.trim()) newErrors.telefono = 'Teléfono es requerido';
     if (!formData.fechaNacimiento) newErrors.fechaNacimiento = 'Fecha de nacimiento es requerida';
     
-    if (!formData.email.trim()) {
-      newErrors.email = 'Email es requerido';
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'Email no válido';
+    if (!formData.correo.trim()) {
+      newErrors.correo = 'Email es requerido';
+    } else if (!/\S+@\S+\.\S+/.test(formData.correo)) {
+      newErrors.correo = 'Email no válido';
     }
 
     if (!formData.password) {
@@ -60,13 +62,28 @@ const RegisterUsuario = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (validateForm()) {
-      setSuccess(true);
-      setTimeout(() => navigate('/loginusr'), 2000);
-    }
-  };
+  const handleSubmit = async (e) => {
+  e.preventDefault();
+  if (!validateForm()) return;
+  setIsLoading(true);
+  setErrors({});
+  try {
+    // Enviar con el nombre de campo correcto
+    const dataToSend = {
+      ...formData,
+      passw: formData.password,  // El backend espera 'passw'
+      fechaNacimiento: formData.fechaNacimiento  // Mantener consistencia
+    };
+    
+    const response = await usuarioApi.registrar(dataToSend);
+    setSuccess(true);
+    setTimeout(() => navigate('/loginusr'), 3000);
+  } catch (err) {
+    setErrors({ general: err.message });
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   if (success) {
     return (
@@ -96,6 +113,12 @@ const RegisterUsuario = () => {
                   </p>
                 </div>
 
+                {errors.general && (
+                  <Alert variant="danger" className="mb-4">
+                    <strong>Error:</strong> {errors.general}
+                  </Alert>
+                )}
+
                 <Form onSubmit={handleSubmit}>
                   {/* Sección de información personal */}
                   <div className="mb-4">
@@ -122,18 +145,18 @@ const RegisterUsuario = () => {
                         </FloatingLabel>
                       </Col>
                       <Col md={6} className="mb-3">
-                        <FloatingLabel controlId="apellidos" label="Apellidos*" className="mb-3">
+                        <FloatingLabel controlId="apellido" label="Apellido*" className="mb-3">
                           <Form.Control
                             type="text"
-                            name="apellidos"
-                            placeholder="Apellidos"
-                            value={formData.apellidos}
+                            name="apellido"
+                            placeholder="Apellido"
+                            value={formData.apellido}
                             onChange={handleChange}
-                            isInvalid={!!errors.apellidos}
+                            isInvalid={!!errors.apellido}
                             className="border-2"
                           />
                           <Form.Control.Feedback type="invalid">
-                            {errors.apellidos}
+                            {errors.apellido}
                           </Form.Control.Feedback>
                         </FloatingLabel>
                       </Col>
@@ -157,17 +180,18 @@ const RegisterUsuario = () => {
                         </FloatingLabel>
                       </Col>
                       <Col md={6} className="mb-3">
-                        <FloatingLabel controlId="genero" label="Género*" className="mb-3">
+                        <FloatingLabel controlId="genero" label="Género*">
                           <Form.Select
                             name="genero"
                             value={formData.genero}
                             onChange={handleChange}
                             isInvalid={!!errors.genero}
                             className="border-2"
+                            disabled={isLoading}
                           >
                             <option value="">Seleccionar...</option>
-                            <option value="masculino">Masculino</option>
-                            <option value="femenino">Femenino</option>
+                            <option value="hombre">Hombre</option>
+                            <option value="mujer">Mujer</option>
                             <option value="otro">Otro</option>
                           </Form.Select>
                           <Form.Control.Feedback type="invalid">
@@ -234,24 +258,25 @@ const RegisterUsuario = () => {
                       Credenciales de Acceso
                     </h5>
 
-                    <FloatingLabel controlId="email" label="Correo electrónico*" className="mb-3">
+                    <FloatingLabel controlId="correo" label="Correo electrónico*" className="mb-3"> 
                       <Form.Control
                         type="email"
-                        name="email"
+                        name="correo"  
                         placeholder="Correo electrónico"
-                        value={formData.email}
+                        value={formData.correo}
                         onChange={handleChange}
-                        isInvalid={!!errors.email}
+                        isInvalid={!!errors.correo} 
                         className="border-2"
+                        disabled={isLoading}
                       />
                       <Form.Control.Feedback type="invalid">
-                        {errors.email}
+                        {errors.correo}
                       </Form.Control.Feedback>
                     </FloatingLabel>
 
                     <Row>
                       <Col md={6} className="mb-3">
-                        <FloatingLabel controlId="password" label="Contraseña*" className="mb-3">
+                        <FloatingLabel controlId="password" label="Contraseña*">
                           <Form.Control
                             type="password"
                             name="password"
@@ -260,6 +285,7 @@ const RegisterUsuario = () => {
                             onChange={handleChange}
                             isInvalid={!!errors.password}
                             className="border-2"
+                            disabled={isLoading}
                           />
                           <Form.Text className="text-muted small">
                             Mínimo 8 caracteres con 1 mayúscula, 1 minúscula y 1 número
@@ -270,7 +296,7 @@ const RegisterUsuario = () => {
                         </FloatingLabel>
                       </Col>
                       <Col md={6} className="mb-3">
-                        <FloatingLabel controlId="confirmPassword" label="Confirmar Contraseña*" className="mb-3">
+                        <FloatingLabel controlId="confirmPassword" label="Confirmar Contraseña*">
                           <Form.Control
                             type="password"
                             name="confirmPassword"
@@ -279,6 +305,7 @@ const RegisterUsuario = () => {
                             onChange={handleChange}
                             isInvalid={!!errors.confirmPassword}
                             className="border-2"
+                            disabled={isLoading}
                           />
                           <Form.Control.Feedback type="invalid">
                             {errors.confirmPassword}

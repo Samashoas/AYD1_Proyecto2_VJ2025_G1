@@ -1,0 +1,33 @@
+DELIMITER //
+CREATE TRIGGER before_insert_gender
+BEFORE INSERT ON USUARIOS
+FOR EACH ROW
+BEGIN
+	SET NEW.genero = LOWER(NEW.genero);
+END;
+//
+
+CREATE TRIGGER before_insert_contrato
+BEFORE INSERT ON TIPO_CONTRATO
+FOR EACH ROW
+BEGIN
+	SET NEW.contrato = LOWER(NEW.contrato);
+END;
+//
+
+CREATE TRIGGER before_insert_jornada
+BEFORE INSERT ON JORNADA_LABORAL
+FOR EACH ROW
+BEGIN
+	SET NEW.jornada = LOWER(NEW.jornada);
+END;
+//
+
+CREATE TRIGGER befor_insert_modalida
+BEFORE INSERT ON MODALIDAD_TRABAJO
+FOR EACH ROW
+BEGIN
+	SET NEW.modalidad = LOWER(NEW.modalidad);
+END;
+//
+DELIMITER ;

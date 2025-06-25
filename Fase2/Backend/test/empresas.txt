@@ -1,0 +1,27 @@
+{
+    "nombre": "Pollos enemigos SA",
+    "nit": 223456798,
+    "direccion": "Zona 3, Ciudad de Guatemala",
+    "telefono": "01345678",
+    "correo": "pollitos@enemigos.com",
+    "passw": "EnemigosSA1",
+    "id_GiroNegocio": 1
+}
+{
+    "nombre": "Pollos amigos SA",
+    "nit": 323456798,
+    "direccion": "Zona 4, Ciudad de Guatemala",
+    "telefono": "03345678",
+    "correo": "pollitos@amigos.com",
+    "passw": "AmigosSA1",
+    "id_GiroNegocio": 1
+}
+{
+    "nombre": "Pollos asados SA",
+    "nit": 423456798,
+    "direccion": "Zona 5, Ciudad de Guatemala",
+    "telefono": "04345678",
+    "correo": "pollitos@asaditos.com",
+    "passw": "AsadosSA1",
+    "id_GiroNegocio": 1
+}

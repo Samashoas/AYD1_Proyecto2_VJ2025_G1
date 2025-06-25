@@ -1,811 +1,481 @@
-import React, { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { 
-  PeopleFill, FileEarmarkText, Plus, Eye, CheckCircle, XCircle, Calendar,
-  GeoAlt, Building, Cash, Clock, Book, Globe, Person,
-  Envelope, Download, ArrowLeft, Funnel, Search, BoxArrowRight
-} from 'react-bootstrap-icons';
-
-// Datos de ejemplo
-const mockData = {
-  applications: [
-    {
-      id: 1,
-      fecha: '2025-06-17',
-      nombreCompleto: 'María García López',
-      puesto: 'Desarrollador Frontend',
-      estado: 'Pendiente',
-      cvUrl: '#',
-      email: 'maria.garcia@email.com'
-    },
-    {
-      id: 2,
-      fecha: '2025-06-16',
-      nombreCompleto: 'Carlos Rodríguez',
-      puesto: 'Analista de Datos',
-      estado: 'CV visto',
-      cvUrl: '#',
-      email: 'carlos.rodriguez@email.com'
-    },
-    {
-      id: 3,
-      fecha: '2025-06-15',
-      nombreCompleto: 'Ana Martínez',
-      puesto: 'Desarrollador Frontend',
-      estado: 'Finalista',
-      cvUrl: '#',
-      email: 'ana.martinez@email.com'
-    }
-  ],
-  jobs: [
-    {
-      id: 1,
-      nombre: 'Desarrollador Frontend',
-      ubicacion: 'Ciudad de Guatemala',
-      empresa: 'TechCorp Guatemala',
-      sueldo: 8000,
-      tipoContrato: 'indefinido',
-      jornada: 'tiempo completo',
-      modalidad: 'híbrido',
-      fechaPublicacion: '2025-06-10',
-      estado: 'Activo',
-      aplicaciones: 15,
-      areaTrabajoId: 1
-    },
-    {
-      id: 2,
-      nombre: 'Analista de Datos',
-      ubicacion: 'Antigua Guatemala',
-      empresa: 'TechCorp Guatemala',
-      sueldo: 7500,
-      tipoContrato: 'temporal',
-      jornada: 'tiempo completo',
-      modalidad: 'remoto',
-      fechaPublicacion: '2025-06-05',
-      estado: 'Finalizado',
-      aplicaciones: 8,
-      areaTrabajoId: 1
-    }
-  ]
-};
-
-// Mapeo de áreas de trabajo con IDs
-const AREAS_TRABAJO = [
-  { id: 1, nombre: 'IT' },
-  { id: 2, nombre: 'FINANZAS' },
-  { id: 3, nombre: 'RECURSOS HUMANOS' },
-  { id: 4, nombre: 'VENTAS' },
-  { id: 5, nombre: 'MARKETING' },
-  { id: 6, nombre: 'OPERACIONES' },
-  { id: 7, nombre: 'LOGÍSTICA' },
-  { id: 8, nombre: 'ATENCIÓN AL CLIENTE' },
-  { id: 9, nombre: 'DESARROLLO DE SOFTWARE' },
-  { id: 10, nombre: 'ADMINISTRACIÓN' },
-  { id: 11, nombre: 'COMPRAS' },
-  { id: 12, nombre: 'SISTEMAS' },
-  { id: 13, nombre: 'LEGAL' }
-];
-
-// Mapeo de requerimientos
-const REQUERIMIENTOS = {
-  educacion: [
-    { id: 1, nombre: 'Primaria' },
-    { id: 2, nombre: 'Secundaria' },
-    { id: 3, nombre: 'Bachillerato' },
-    { id: 4, nombre: 'Universitario' }
-  ],
-  experiencia: [
-    { id: 5, nombre: '0 años de experiencia' },
-    { id: 6, nombre: '2 años de experiencia' },
-    { id: 7, nombre: '5 años de experiencia' },
-    { id: 8, nombre: '10 años de experiencia' }
-  ],
-  idiomas: [
-    { id: 9, nombre: 'Español' },
-    { id: 10, nombre: 'Inglés' },
-    { id: 11, nombre: 'Español e Inglés' }
-  ],
-  edad: [
-    { id: 12, nombre: '18-20' },
-    { id: 13, nombre: '21-30' },
-    { id: 14, nombre: '31-40' },
-    { id: 15, nombre: '41-50' }
-  ]
-};
-
-const ApplicationStatusBadge = ({ status }) => {
-  const statusClasses = {
-    'Pendiente': 'bg-warning text-dark',
-    'CV visto': 'bg-info text-white',
-    'Finalista': 'bg-success text-white',
-    'Proceso Finalizado': 'bg-danger text-white'
-  };
-
-  return (
-    <span className={`badge ${statusClasses[status] || 'bg-secondary'}`}>
-      {status}
-    </span>
-  );
-};
-
-const JobStatusBadge = ({ status }) => {
-  const statusClasses = {
-    'Activo': 'bg-success text-white',
-    'Finalizado': 'bg-secondary text-white',
-    'Inactivo': 'bg-danger text-white'
-  };
-
-  return (
-    <span className={`badge ${statusClasses[status] || 'bg-secondary'}`}>
-      {status}
-    </span>
-  );
-};
-
-const ApplicationsView = ({ 
-  applications, 
-  searchTerm, 
-  filterStatus, 
-  onSearchChange, 
-  onFilterChange, 
-  onSelectApplication 
-}) => {
-  const filteredApplications = applications.filter(app => {
-    const matchesSearch = app.nombreCompleto.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    app.puesto.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesFilter = filterStatus === 'todos' || app.estado === filterStatus;
-    return matchesSearch && matchesFilter;
-  });
-
-  return (
-    <div className="mb-4">
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
-        <h2 className="mb-3 mb-md-0">Gestión de Aplicaciones</h2>
-        <div className="d-flex flex-column flex-md-row gap-3 w-100 w-md-auto">
-          <div className="input-group" style={{ maxWidth: '300px' }}>
-            <span className="input-group-text">
-              <Search />
-            </span>
-            <input
-              type="text"
-              className="form-control"
-              placeholder="Buscar aplicaciones..."
-              value={searchTerm}
-              onChange={onSearchChange}
-            />
-          </div>
-          <select
-            className="form-select"
-            value={filterStatus}
-            onChange={onFilterChange}
-            style={{ maxWidth: '200px' }}
-          >
-            <option value="todos">Todos los estados</option>
-            <option value="Pendiente">Pendiente</option>
-            <option value="CV visto">CV visto</option>
-            <option value="Finalista">Finalista</option>
-            <option value="Proceso Finalizado">Proceso Finalizado</option>
-          </select>
-        </div>
-      </div>
-
-      <div className="card">
-        <div className="table-responsive">
-          <table className="table table-hover mb-0">
-            <thead className="table-light">
-              <tr>
-                <th>
-                  <div className="d-flex align-items-center gap-2">
-                    <Calendar /> Fecha
-                  </div>
-                </th>
-                <th>
-                  <div className="d-flex align-items-center gap-2">
-                    <Person /> Nombre
-                  </div>
-                </th>
-                <th>
-                  <div className="d-flex align-items-center gap-2">
-                    <Building /> Puesto
-                  </div>
-                </th>
-                <th>Estado</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredApplications.length > 0 ? (
-                filteredApplications.map(app => (
-                  <tr key={app.id}>
-                    <td>{new Date(app.fecha).toLocaleDateString('es-GT')}</td>
-                    <td className="fw-semibold">{app.nombreCompleto}</td>
-                    <td>{app.puesto}</td>
-                    <td>
-                      <ApplicationStatusBadge status={app.estado} />
-                    </td>
-                    <td>
-                      <button 
-                        className="btn btn-link p-0 text-decoration-none"
-                        onClick={() => onSelectApplication(app)}
-                      >
-                        <Eye className="me-1" /> Ver
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="5" className="text-center py-4 text-muted">
-                    No se encontraron aplicaciones
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const ApplicationDetail = ({ application, onBack, onUpdateStatus }) => {
-  const handleDownloadCV = () => {
-    if (application.estado === 'Pendiente') {
-      onUpdateStatus(application.id, 'CV visto');
-    }
-    // Lógica para descargar el CV
-  };
-
-  return (
-    <div>
-      <button 
-        className="btn btn-outline-secondary mb-4 d-flex align-items-center"
-        onClick={onBack}
-      >
-        <ArrowLeft className="me-2" /> Volver
-      </button>
-
-      <div className="card mb-4">
-        <div className="card-body">
-          <div className="d-flex justify-content-between align-items-start mb-4">
-            <div>
-              <h2 className="mb-1">{application.nombreCompleto}</h2>
-              <p className="text-muted mb-1">Aplicación para: {application.puesto}</p>
-              <small className="text-muted">
-                Fecha: {new Date(application.fecha).toLocaleDateString('es-GT')}
-              </small>
-            </div>
-            <ApplicationStatusBadge status={application.estado} />
-          </div>
-
-          <div className="row">
-            <div className="col-md-6">
-              <div className="mb-4">
-                <h5 className="mb-3">Información del Aplicante</h5>
-                <div className="d-flex align-items-center mb-2">
-                  <Envelope className="me-2 text-muted" />
-                  <span>{application.email}</span>
-                </div>
-              </div>
-
-              <div>
-                <h5 className="mb-3">Currículum Vitae</h5>
-                <div className="border rounded p-4 text-center">
-                  <FileEarmarkText size={48} className="text-muted mb-3" />
-                  <p className="text-muted mb-3">CV del aplicante</p>
-                  <button 
-                    className="btn btn-primary"
-                    onClick={handleDownloadCV}
-                  >
-                    <Download className="me-2" /> Descargar CV
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="col-md-6">
-              <h5 className="mb-3">Acciones</h5>
-              <div className="d-grid gap-3">
-                {application.estado === 'Pendiente' && (
-                  <button
-                    className="btn btn-primary d-flex align-items-center justify-content-center"
-                    onClick={() => onUpdateStatus(application.id, 'CV visto')}
-                  >
-                    <Eye className="me-2" /> Marcar CV como visto
-                  </button>
-                )}
-                
-                {(application.estado === 'CV visto' || application.estado === 'Pendiente') && (
-                  <>
-                    <button
-                      className="btn btn-success d-flex align-items-center justify-content-center"
-                      onClick={() => onUpdateStatus(application.id, 'Finalista')}
-                    >
-                      <CheckCircle className="me-2" /> Marcar como Finalista
-                    </button>
-                    <button
-                      className="btn btn-danger d-flex align-items-center justify-content-center"
-                      onClick={() => onUpdateStatus(application.id, 'Proceso Finalizado')}
-                    >
-                      <XCircle className="me-2" /> Marcar como No Apto
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const JobHistoryView = ({ jobs, onCreateJob }) => {
-  // Función para obtener el nombre del área por ID
-  const getAreaNameById = (id) => {
-    const area = AREAS_TRABAJO.find(a => a.id === id);
-    return area ? area.nombre : 'Desconocido';
-  };
-
-  return (
-    <div>
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <h2>Historial de Puestos</h2>
-        <button 
-          className="btn btn-primary d-flex align-items-center"
-          onClick={onCreateJob}
-        >
-          <Plus className="me-2" /> Nuevo Puesto
-        </button>
-      </div>
-
-      <div className="row g-4">
-        {jobs.length > 0 ? (
-          jobs.map(job => (
-            <div key={job.id} className="col-md-6">
-              <div className="card h-100">
-                <div className="card-body">
-                  <div className="d-flex justify-content-between align-items-start mb-3">
-                    <div>
-                      <h3 className="h5 mb-1">{job.nombre}</h3>
-                      <p className="text-muted mb-0">{job.empresa}</p>
-                    </div>
-                    <JobStatusBadge status={job.estado} />
-                  </div>
-
-                  <div className="row g-2 mb-3">
-                    <div className="col-6">
-                      <small className="text-muted d-flex align-items-center">
-                        <GeoAlt className="me-2" /> {job.ubicacion}
-                      </small>
-                    </div>
-                    <div className="col-6">
-                      <small className="text-muted d-flex align-items-center">
-                        <Cash className="me-2" /> Q{job.sueldo.toLocaleString()}/mes
-                      </small>
-                    </div>
-                    <div className="col-6">
-                      <small className="text-muted d-flex align-items-center">
-                        <Book className="me-2" /> {getAreaNameById(job.areaTrabajoId)}
-                      </small>
-                    </div>
-                    <div className="col-6">
-                      <small className="text-muted d-flex align-items-center">
-                        <Clock className="me-2" /> {job.jornada}
-                      </small>
-                    </div>
-                    <div className="col-6">
-                      <small className="text-muted d-flex align-items-center">
-                        <Building className="me-2" /> {job.modalidad}
-                      </small>
-                    </div>
-                    <div className="col-6">
-                      <small className="text-muted d-flex align-items-center">
-                        <PeopleFill className="me-2" /> {job.aplicaciones} aplicaciones
-                      </small>
-                    </div>
-                    <div className="col-6">
-                      <small className="text-muted d-flex align-items-center">
-                        <Calendar className="me-2" /> {new Date(job.fechaPublicacion).toLocaleDateString('es-GT')}
-                      </small>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))
-        ) : (
-          <div className="col-12">
-            <div className="card">
-              <div className="card-body text-center py-5 text-muted">
-                No hay puestos de trabajo publicados
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
-
-const JobForm = ({ jobForm, onJobFormChange, onSubmit, onCancel, empresaNombre }) => {
-  // Función para obtener el nombre del área por ID
-  const getAreaNameById = (id) => {
-    const area = AREAS_TRABAJO.find(a => a.id === id);
-    return area ? area.nombre : 'Desconocido';
-  };
-
-  return (
-    <div>
-      <button 
-        className="btn btn-outline-secondary mb-4 d-flex align-items-center"
-        onClick={onCancel}
-      >
-        <ArrowLeft className="me-2" /> Volver
-      </button>
-
-      <div className="card">
-        <div className="card-body">
-          <h2 className="mb-4">Publicar Nuevo Puesto</h2>
-
-          <form onSubmit={e => { e.preventDefault(); onSubmit(); }}>
-            <div className="row g-3 mb-4">
-              <div className="col-md-6">
-                <label className="form-label">Nombre del puesto *</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  name="nombre"
-                  value={jobForm.nombre}
-                  onChange={onJobFormChange}
-                  required
-                />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Área de trabajo *</label>
-                <select
-                  className="form-select"
-                  name="areaTrabajoId"
-                  value={jobForm.areaTrabajoId}
-                  onChange={onJobFormChange}
-                  required
-                >
-                  <option value="">Seleccione un área</option>
-                  {AREAS_TRABAJO.map((area) => (
-                    <option key={area.id} value={area.id}>
-                      {area.nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Ubicación física *</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  name="ubicacion"
-                  value={jobForm.ubicacion}
-                  onChange={onJobFormChange}
-                  required
-                />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Empresa *</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  name="empresa"
-                  value={empresaNombre}
-                  readOnly
-                  required
-                />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Sueldo mensual (Q) *</label>
-                <input
-                  type="number"
-                  className="form-control"
-                  name="sueldo"
-                  value={jobForm.sueldo}
-                  onChange={onJobFormChange}
-                  required
-                />
-              </div>
-              <div className="col-md-3">
-                <label className="form-label">Tipo de contrato *</label>
-                <select
-                  className="form-select"
-                  name="tipoContrato"
-                  value={jobForm.tipoContrato}
-                  onChange={onJobFormChange}
-                  required
-                >
-                  <option value="indefinido">Indefinido</option>
-                  <option value="temporal">Temporal</option>
-                </select>
-              </div>
-              <div className="col-md-3">
-                <label className="form-label">Jornada laboral *</label>
-                <select
-                  className="form-select"
-                  name="jornada"
-                  value={jobForm.jornada}
-                  onChange={onJobFormChange}
-                  required
-                >
-                  <option value="tiempo completo">Tiempo completo</option>
-                  <option value="medio tiempo">Medio tiempo</option>
-                </select>
-              </div>
-              <div className="col-md-3">
-                <label className="form-label">Modalidad *</label>
-                <select
-                  className="form-select"
-                  name="modalidad"
-                  value={jobForm.modalidad}
-                  onChange={onJobFormChange}
-                  required
-                >
-                  <option value="presencial">Presencial</option>
-                  <option value="remoto">Remoto</option>
-                  <option value="híbrido">Híbrido</option>
-                </select>
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Educación mínima</label>
-                <select
-                  className="form-select"
-                  name="educacionMinima"
-                  value={jobForm.educacionMinima}
-                  onChange={onJobFormChange}
-                >
-                  <option value="">Seleccione educación mínima</option>
-                  {REQUERIMIENTOS.educacion.map(req => (
-                    <option key={req.id} value={req.nombre}>
-                      {req.nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Años de experiencia</label>
-                <select
-                  className="form-select"
-                  name="experiencia"
-                  value={jobForm.experiencia}
-                  onChange={onJobFormChange}
-                >
-                  <option value="">Seleccione años de experiencia</option>
-                  {REQUERIMIENTOS.experiencia.map(req => (
-                    <option key={req.id} value={req.nombre}>
-                      {req.nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Idiomas solicitados</label>
-                <select
-                  className="form-select"
-                  name="idiomas"
-                  value={jobForm.idiomas}
-                  onChange={onJobFormChange}
-                >
-                  <option value="">Seleccione idiomas requeridos</option>
-                  {REQUERIMIENTOS.idiomas.map(req => (
-                    <option key={req.id} value={req.nombre}>
-                      {req.nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Rango de edad</label>
-                <select
-                  className="form-select"
-                  name="rangoEdad"
-                  value={jobForm.rangoEdad}
-                  onChange={onJobFormChange}
-                >
-                  <option value="">Seleccione rango de edad</option>
-                  {REQUERIMIENTOS.edad.map(req => (
-                    <option key={req.id} value={req.nombre}>
-                      {req.nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-12">
-                <label className="form-label">Descripción extendida *</label>
-                <textarea
-                  rows={6}
-                  className="form-control"
-                  name="descripcion"
-                  value={jobForm.descripcion}
-                  onChange={onJobFormChange}
-                  required
-                  placeholder="Describe las responsabilidades, beneficios y cualquier información adicional relevante..."
-                />
-              </div>
-            </div>
-
-            <div className="d-flex gap-3">
-              <button type="submit" className="btn btn-primary d-flex align-items-center">
-                <Plus className="me-2" /> Publicar Puesto
-              </button>
-              <button type="button" className="btn btn-outline-secondary" onClick={onCancel}>
-                Cancelar
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-  );
-};
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Container, Row, Col, Card, Button, Table, Badge, Tabs, Tab, Spinner, Alert, Form, InputGroup, Modal } from 'react-bootstrap';
+import { FaSignOutAlt, FaPlus, FaEye, FaDownload, FaSearch, FaFilter, FaStar, FaCheck, FaTimes } from 'react-icons/fa';
+import { empleosEmpresaApi, aplicacionesEmpresaApi } from '../../services/empresaApi';
+import CVViewer from './CVViewer'; // Corregir la ruta
 
 const EmpresaDashboard = () => {
-  const [activeTab, setActiveTab] = useState('aplicaciones');
-  const [applications, setApplications] = useState(mockData.applications);
-  const [jobs, setJobs] = useState(mockData.jobs);
-  const [selectedApplication, setSelectedApplication] = useState(null);
-  const [showJobForm, setShowJobForm] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterStatus, setFilterStatus] = useState('todos');
   const navigate = useNavigate();
-  const location = useLocation();
+  
+  // Estados existentes
+  const [activeTab, setActiveTab] = useState('aplicaciones');
+  const [aplicaciones, setAplicaciones] = useState([]);
+  const [empleos, setEmpleos] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [empresaData, setEmpresaData] = useState(null);
+  
+  // Estados para filtros
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+  
+  // Estados para CV viewer
+  const [showCVViewer, setShowCVViewer] = useState(false);
+  const [selectedAplicacion, setSelectedAplicacion] = useState(null);
+  
+  // Estados para detalles de aplicación
+  const [showDetallesModal, setShowDetallesModal] = useState(false);
+  const [detallesAplicacion, setDetallesAplicacion] = useState(null);
+  const [loadingDetalles, setLoadingDetalles] = useState(false);
 
-  const empresaData = (location.state && location.state.empresaData) || 
-                     JSON.parse(localStorage.getItem('empresaData')) || 
-                     { nombre: "TechCorp Guatemala????" };
+  // Cargar datos iniciales
+  useEffect(() => {
+    cargarDatos();
+  }, []);
 
-  const [jobForm, setJobForm] = useState({
-    nombre: '',
-    areaTrabajoId: '',
-    ubicacion: '',
-    empresa: empresaData.nombre,
-    sueldo: '',
-    tipoContrato: 'indefinido',
-    jornada: 'tiempo completo',
-    modalidad: 'presencial',
-    descripcion: '',
-    educacionMinima: '',
-    experiencia: '',
-    idiomas: '',
-    rangoEdad: ''
-  });
+  const cargarDatos = async () => {
+    try {
+      setLoading(true);
+      setError(null);
 
-  const updateApplicationStatus = (id, newStatus) => {
-    setApplications(prev => 
-      prev.map(app => 
-        app.id === id ? { ...app, estado: newStatus } : app
-      )
-    );
-    
-    if (newStatus === 'Finalista') {
-      const application = applications.find(app => app.id === id);
-      alert(`Correo enviado a ${application.nombreCompleto} (${application.email}) como finalista para el puesto de ${application.puesto}`);
+      const token = localStorage.getItem('empresa_token');
+      if (!token) {
+        navigate('/login-empresa');
+        return;
+      }
+
+      // Cargar aplicaciones y empleos en paralelo
+      const [aplicacionesResponse, empleosResponse] = await Promise.all([
+        aplicacionesEmpresaApi.obtenerAplicaciones(token),
+        empleosEmpresaApi.obtenerHistorial()
+      ]);
+
+      setAplicaciones(aplicacionesResponse.aplicaciones || []);
+      setEmpleos(empleosResponse.empleos || []);
+
+      // Obtener datos de la empresa del token (si están disponibles)
+      const empresaInfo = JSON.parse(localStorage.getItem('empresa_data') || '{}');
+      setEmpresaData(empresaInfo);
+
+    } catch (err) {
+      console.error('Error cargando datos:', err);
+      setError(err.message || 'Error al cargar los datos');
+      
+      // Si el error es de autenticación, redirigir al login
+      if (err.message.includes('Token') || err.message.includes('401')) {
+        localStorage.removeItem('empresa_token');
+        localStorage.removeItem('empresa_data');
+        navigate('/login-empresa');
+      }
+    } finally {
+      setLoading(false);
     }
-    if (newStatus === 'Proceso Finalizado') {
-      const application = applications.find(app => app.id === id);
-      alert(`Correo enviado a ${application.nombreCompleto} (${application.email}) informando que el proceso ha finalizado`);
-    }
-  };
-
-  const handleJobFormChange = (e) => {
-    const { name, value } = e.target;
-    setJobForm(prev => ({ 
-      ...prev, 
-      [name]: name === 'areaTrabajoId' || name === 'sueldo' ? parseInt(value) || '' : value 
-    }));
-  };
-
-  const handleCreateJob = () => {
-    const newJob = {
-      id: jobs.length + 1,
-      ...jobForm,
-      sueldo: parseInt(jobForm.sueldo),
-      fechaPublicacion: new Date().toISOString().split('T')[0],
-      estado: 'Activo',
-      aplicaciones: 0
-    };
-    
-    setJobs(prev => [...prev, newJob]);
-    setJobForm({
-      nombre: '',
-      areaTrabajoId: '',
-      ubicacion: '',
-      empresa: empresaData.nombre,
-      sueldo: '',
-      tipoContrato: 'indefinido',
-      jornada: 'tiempo completo',
-      modalidad: 'presencial',
-      descripcion: '',
-      educacionMinima: '',
-      experiencia: '',
-      idiomas: '',
-      rangoEdad: ''
-    });
-    setShowJobForm(false);
-    alert('Puesto de trabajo publicado exitosamente');
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('empresaData');
-    navigate('/logineps');
+    localStorage.removeItem('empresa_token');
+    localStorage.removeItem('empresa_data');
+    navigate('/');
   };
 
-  return (
-    <div className="min-vh-100 bg-light">
-      <nav className="navbar navbar-expand-lg navbar-light bg-white shadow-sm">
-        <div className="container">
-          <div className="d-flex align-items-center">
-            <Building className="me-2 text-primary" size={24} />
-            <span className="navbar-brand fw-bold">Panel de Empresa - {empresaData.nombre}</span>
-          </div>
-          
-          <div className="d-flex align-items-center">
-            <ul className="navbar-nav me-3">
-              <li className="nav-item">
-                <button
-                  className={`nav-link ${activeTab === 'aplicaciones' ? 'active fw-bold' : ''}`}
-                  onClick={() => setActiveTab('aplicaciones')}
-                >
-                  <PeopleFill className="me-1" /> Aplicaciones
-                </button>
-              </li>
-              <li className="nav-item">
-                <button
-                  className={`nav-link ${activeTab === 'puestos' ? 'active fw-bold' : ''}`}
-                  onClick={() => setActiveTab('puestos')}
-                >
-                  <FileEarmarkText className="me-1" /> Mis Puestos
-                </button>
-              </li>
-            </ul>
-            
-            <button 
-              className="btn btn-outline-danger d-flex align-items-center"
-              onClick={handleLogout}
-            >
-              <BoxArrowRight className="me-1" /> Cerrar Sesión
-            </button>
-          </div>
-        </div>
-      </nav>
+  // Función para ver CV
+  const handleVerCV = (aplicacion) => {
+    console.log('Ver CV para aplicación:', aplicacion);
+    setSelectedAplicacion(aplicacion);
+    setShowCVViewer(true);
+  };
 
-      <main className="container py-4">
-        {selectedApplication ? (
-          <ApplicationDetail 
-            application={selectedApplication} 
-            onBack={() => setSelectedApplication(null)}
-            onUpdateStatus={updateApplicationStatus}
-          />
-        ) : showJobForm ? (
-          <JobForm 
-            jobForm={jobForm}
-            onJobFormChange={handleJobFormChange}
-            onSubmit={handleCreateJob}
-            onCancel={() => setShowJobForm(false)}
-            empresaNombre={empresaData.nombre}
-          />
-        ) : activeTab === 'aplicaciones' ? (
-          <ApplicationsView 
-            applications={applications}
-            searchTerm={searchTerm}
-            filterStatus={filterStatus}
-            onSearchChange={(e) => setSearchTerm(e.target.value)}
-            onFilterChange={(e) => setFilterStatus(e.target.value)}
-            onSelectApplication={setSelectedApplication}
-          />
-        ) : (
-          <JobHistoryView 
-            jobs={jobs}
-            onCreateJob={() => setShowJobForm(true)}
-          />
-        )}
-      </main>
-    </div>
+  // Función para descargar CV (callback)
+  const handleCVDownloaded = () => {
+    console.log('CV descargado, actualizando estado...');
+    // Actualizar el estado de la aplicación como "visto"
+    if (selectedAplicacion) {
+      setAplicaciones(prevAplicaciones => 
+        prevAplicaciones.map(app => 
+          app.id === selectedAplicacion.id 
+            ? { ...app, estado_cv: 'visto' }
+            : app
+        )
+      );
+    }
+  };
+
+  // Función para ver detalles completos
+  const handleVerDetalles = async (aplicacion) => {
+    try {
+      setLoadingDetalles(true);
+      setShowDetallesModal(true);
+      
+      const token = localStorage.getItem('empresa_token');
+      const response = await aplicacionesEmpresaApi.obtenerDetallesAplicacion(token, aplicacion.id);
+      setDetallesAplicacion(response.aplicacion);
+      
+    } catch (err) {
+      console.error('Error cargando detalles:', err);
+      setError('Error al cargar detalles de la aplicación');
+    } finally {
+      setLoadingDetalles(false);
+    }
+  };
+
+  // Función para marcar como finalista
+  const handleMarcarFinalista = async (aplicacionId) => {
+    try {
+      const token = localStorage.getItem('empresa_token');
+      await aplicacionesEmpresaApi.marcarFinalista(token, aplicacionId);
+      
+      // Actualizar estado local
+      setAplicaciones(prevAplicaciones => 
+        prevAplicaciones.map(app => 
+          app.id === aplicacionId 
+            ? { ...app, estado: 'Finalista' }
+            : app
+        )
+      );
+      
+      alert('Aplicante marcado como finalista exitosamente');
+    } catch (err) {
+      console.error('Error marcando como finalista:', err);
+      alert('Error al marcar como finalista: ' + err.message);
+    }
+  };
+
+  // Función para finalizar proceso
+  const handleFinalizarProceso = async (aplicacionId) => {
+    if (!confirm('¿Está seguro de que desea finalizar el proceso para este aplicante?')) {
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem('empresa_token');
+      await aplicacionesEmpresaApi.finalizarProceso(token, aplicacionId);
+      
+      // Actualizar estado local
+      setAplicaciones(prevAplicaciones => 
+        prevAplicaciones.map(app => 
+          app.id === aplicacionId 
+            ? { ...app, estado: 'Proceso Finalizado' }
+            : app
+        )
+      );
+      
+      alert('Proceso finalizado exitosamente');
+    } catch (err) {
+      console.error('Error finalizando proceso:', err);
+      alert('Error al finalizar el proceso: ' + err.message);
+    }
+  };
+
+  // Filtrar aplicaciones
+  const aplicacionesFiltradas = aplicaciones.filter(aplicacion => {
+    const matchesSearch = aplicacion.nombreCompleto?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         aplicacion.puesto?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = filterStatus === '' || aplicacion.estado === filterStatus;
+    return matchesSearch && matchesStatus;
+  });
+
+  // Función para obtener el color del badge según el estado
+  const getEstadoBadge = (estado) => {
+    switch (estado) {
+      case 'Pendiente':
+        return 'warning';
+      case 'Finalista':
+        return 'success';
+      case 'Proceso Finalizado':
+        return 'secondary';
+      case 'Cancelado':
+        return 'danger';
+      default:
+        return 'primary';
+    }
+  };
+
+  if (loading) {
+    return (
+      <Container fluid className="py-4">
+        <div className="text-center py-5">
+          <Spinner animation="border" variant="primary" />
+          <p className="mt-3">Cargando panel de empresa...</p>
+        </div>
+      </Container>
+    );
+  }
+
+  return (
+    <Container fluid className="py-4">
+      {/* Header */}
+      <Row className="mb-4">
+        <Col>
+          <div className="d-flex justify-content-between align-items-center">
+            <div>
+              <h1 className="mb-0">Panel de Empresa</h1>
+              <p className="text-muted mb-0">
+                Bienvenido, {empresaData?.nombre || 'Empresa'}
+              </p>
+            </div>
+            <Button variant="outline-danger" onClick={handleLogout}>
+              <FaSignOutAlt className="me-2" />
+              Cerrar Sesión
+            </Button>
+          </div>
+        </Col>
+      </Row>
+
+      {/* Error global */}
+      {error && (
+        <Alert variant="danger" className="mb-4" dismissible onClose={() => setError(null)}>
+          <strong>Error:</strong> {error}
+        </Alert>
+      )}
+
+      {/* Tabs */}
+      <Tabs activeKey={activeTab} onSelect={(k) => setActiveTab(k)} className="mb-4">
+        <Tab eventKey="aplicaciones" title={`Aplicaciones Recibidas (${aplicaciones.length})`}>
+          <Card>
+            <Card.Header>
+              <Row className="align-items-center">
+                <Col>
+                  <h5 className="mb-0">Aplicaciones Recibidas</h5>
+                </Col>
+                <Col md={4}>
+                  <InputGroup>
+                    <InputGroup.Text>
+                      <FaSearch />
+                    </InputGroup.Text>
+                    <Form.Control
+                      type="text"
+                      placeholder="Buscar por nombre o puesto..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                  </InputGroup>
+                </Col>
+                <Col md={3}>
+                  <Form.Select
+                    value={filterStatus}
+                    onChange={(e) => setFilterStatus(e.target.value)}
+                  >
+                    <option value="">Todos los estados</option>
+                    <option value="Pendiente">Pendiente</option>
+                    <option value="Finalista">Finalista</option>
+                    <option value="Proceso Finalizado">Proceso Finalizado</option>
+                    <option value="Cancelado">Cancelado</option>
+                  </Form.Select>
+                </Col>
+              </Row>
+            </Card.Header>
+            
+            <Card.Body>
+              <div className="table-responsive">
+                <Table hover>
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Nombre Completo</th>
+                      <th>Puesto</th>
+                      <th>Estado</th>
+                      <th>Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {aplicacionesFiltradas.map((aplicacion) => (
+                      <tr key={aplicacion.id}>
+                        <td>
+                          {aplicacion.fecha ? new Date(aplicacion.fecha).toLocaleDateString('es-GT', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric'
+                          }) : 'N/A'}
+                        </td>
+                        <td className="fw-bold">{aplicacion.nombreCompleto || 'N/A'}</td>
+                        <td>{aplicacion.puesto || 'N/A'}</td>
+                        <td>
+                          <Badge bg={getEstadoBadge(aplicacion.estado)}>
+                            {aplicacion.estado || 'N/A'}
+                          </Badge>
+                        </td>
+                        <td>
+                          <div className="d-flex gap-2">
+                            <Button
+                              variant="outline-primary"
+                              size="sm"
+                              onClick={() => handleVerDetalles(aplicacion)}
+                              title="Ver detalles"
+                            >
+                              <FaEye />
+                            </Button>
+                            <Button
+                              variant="outline-success"
+                              size="sm"
+                              onClick={() => handleVerCV(aplicacion)}
+                              title="Ver CV"
+                            >
+                              <FaDownload />
+                            </Button>
+                            {aplicacion.estado === 'Pendiente' && (
+                              <>
+                                <Button
+                                  variant="outline-warning"
+                                  size="sm"
+                                  onClick={() => handleMarcarFinalista(aplicacion.id)}
+                                  title="Marcar como finalista"
+                                >
+                                  <FaStar />
+                                </Button>
+                                <Button
+                                  variant="outline-secondary"
+                                  size="sm"
+                                  onClick={() => handleFinalizarProceso(aplicacion.id)}
+                                  title="Finalizar proceso"
+                                >
+                                  <FaTimes />
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+                
+                {aplicacionesFiltradas.length === 0 && (
+                  <div className="text-center py-5">
+                    <p className="text-muted">
+                      {aplicaciones.length === 0 
+                        ? 'No hay aplicaciones recibidas todavía' 
+                        : 'No hay aplicaciones que coincidan con los filtros'
+                      }
+                    </p>
+                    {aplicaciones.length === 0 && (
+                      <Button variant="outline-primary" onClick={() => setActiveTab('empleos')}>
+                        Ver mis empleos publicados
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </Card.Body>
+          </Card>
+        </Tab>
+
+        <Tab eventKey="empleos" title={`Mis Empleos (${empleos.length})`}>
+          <Card>
+            <Card.Header>
+              <div className="d-flex justify-content-between align-items-center">
+                <h5 className="mb-0">Empleos Publicados</h5>
+                <Button 
+                  variant="primary" 
+                  onClick={() => navigate('/empresa/publicar-puesto')} // RUTA CORREGIDA
+                >
+                  <FaPlus className="me-2" />
+                  Publicar Nuevo Empleo
+                </Button>
+              </div>
+            </Card.Header>
+            <Card.Body>
+              {empleos.length === 0 ? (
+                <div className="text-center py-5">
+                  <p className="text-muted">No tienes empleos publicados todavía</p>
+                  <Button 
+                    variant="primary" 
+                    onClick={() => navigate('/empresa/publicar-puesto')} // RUTA CORREGIDA
+                  >
+                    <FaPlus className="me-2" />
+                    Publicar tu primer empleo
+                  </Button>
+                </div>
+              ) : (
+                <div className="table-responsive">
+                  <Table hover>
+                    <thead>
+                      <tr>
+                        <th>Puesto</th>
+                        <th>Sueldo</th>
+                        <th>Área</th>
+                        <th>Aplicaciones</th>
+                        <th>Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {empleos.map((empleo) => (
+                        <tr key={empleo.id}>
+                          <td className="fw-bold">{empleo.nombre_puesto}</td>
+                          <td>Q{empleo.sueldo?.toLocaleString()}</td>
+                          <td>{empleo.area_trabajo}</td>
+                          <td>
+                            <Badge bg="info">
+                              {empleo.total_aplicaciones || 0} aplicaciones
+                            </Badge>
+                          </td>
+                          <td>
+                            <Badge bg={empleo.estado === 'Activo' ? 'success' : 'secondary'}>
+                              {empleo.estado || 'Activo'}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
+              )}
+            </Card.Body>
+          </Card>
+        </Tab>
+      </Tabs>
+
+      {/* CV Viewer Modal */}
+      <CVViewer
+        show={showCVViewer}
+        onHide={() => setShowCVViewer(false)}
+        aplicacionId={selectedAplicacion?.id}
+        nombreCompleto={selectedAplicacion?.nombreCompleto}
+        puesto={selectedAplicacion?.puesto}
+        onDownload={handleCVDownloaded}
+      />
+
+      {/* Modal de Detalles */}
+      <Modal show={showDetallesModal} onHide={() => setShowDetallesModal(false)} size="lg">
+        <Modal.Header closeButton>
+          <Modal.Title>Detalles de la Aplicación</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {loadingDetalles ? (
+            <div className="text-center py-4">
+              <Spinner animation="border" variant="primary" />
+              <p className="mt-3">Cargando detalles...</p>
+            </div>
+          ) : detallesAplicacion ? (
+            <Row>
+              <Col md={6}>
+                <h6>Información del Aplicante</h6>
+                <p><strong>Nombre:</strong> {detallesAplicacion.aplicante?.nombre_completo}</p>
+                <p><strong>Correo:</strong> {detallesAplicacion.aplicante?.correo}</p>
+                <p><strong>Teléfono:</strong> {detallesAplicacion.aplicante?.telefono}</p>
+                <p><strong>CUI:</strong> {detallesAplicacion.aplicante?.cui}</p>
+                <p><strong>Dirección:</strong> {detallesAplicacion.aplicante?.direccion}</p>
+              </Col>
+              <Col md={6}>
+                <h6>Información del Puesto</h6>
+                <p><strong>Puesto:</strong> {detallesAplicacion.puesto?.nombre}</p>
+                <p><strong>Sueldo:</strong> Q{detallesAplicacion.puesto?.sueldo?.toLocaleString()}</p>
+                <p><strong>Fecha de Aplicación:</strong> {detallesAplicacion.fecha_aplicacion ? new Date(detallesAplicacion.fecha_aplicacion).toLocaleDateString() : 'N/A'}</p>
+                <p><strong>Estado CV:</strong> <Badge bg={detallesAplicacion.estados?.cv === 'visto' ? 'success' : 'warning'}>{detallesAplicacion.estados?.cv || 'N/A'}</Badge></p>
+                <p><strong>Estado Aplicación:</strong> <Badge bg={getEstadoBadge(detallesAplicacion.estados?.aplicacion)}>{detallesAplicacion.estados?.aplicacion || 'N/A'}</Badge></p>
+              </Col>
+            </Row>
+          ) : (
+            <Alert variant="warning">No se pudieron cargar los detalles</Alert>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowDetallesModal(false)}>
+            Cerrar
+          </Button>
+        </Modal.Footer>
+      </Modal>
+    </Container>
   );
 };
 
