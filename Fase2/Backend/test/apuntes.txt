@@ -1,0 +1,10 @@
+Pruebas unitarias:
+
+Primero se debe de ejecutar el pip install para poder usarla:
+pip install pytest pytest-flask pytest-mock pytest-cov
+
+Para ejecutar todos los tests:
+pytest
+
+Para ejecutar algunos test en específico:
+pytest test_endpoints.py::test_registro_usuario_exitoso
