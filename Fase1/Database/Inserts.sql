@@ -32,11 +32,21 @@ INSERT INTO GIRO_NEGOCIO (tipo_negocio) VALUES
 
 INSERT INTO REQUERIMIENTOS (requerimiento) 
 VALUES 
-('Primaria completa'),
-('2 años en el área'),
+('Primaria'),
+('Secundaria'),
+('Bachillerato'),
+('Universitario'),
+('0 años de experiencia'),
+('2 años de experiencia'),
+('5 años de experiencia'),
+('10 años de experiencia'),
+('Español'),
+('Inglés'),
 ('Español e Inglés'),
-('22 a 40 años'),
-('Título universitario');
+('18-20'),
+('21-30'),
+('31-40'),
+('41-50');
 
 INSERT INTO AREA_TRABAJO (area_trabajo)
 VALUES
