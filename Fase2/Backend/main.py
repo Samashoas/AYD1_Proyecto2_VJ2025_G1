@@ -13,7 +13,7 @@ import secrets
 import base64   
 
 DB_USER = "root"
-DB_PASSWORD = "1234"
+DB_PASSWORD = "Tarantula10%"
 DB_HOST = "localhost"
 DB_PORT = "3306"
 DB_NAME = "TechTrabajo"
@@ -38,9 +38,9 @@ class INFO_USUARIOS(db.Model):
     telefono = db.Column(db.String(15), nullable=False)
     correo = db.Column(db.String(50), nullable=False, unique=True)
     passw = db.Column(db.String(128), nullable=False, unique=True)
-    foto = db.Column(db.Text, nullable=True)
-    dpi = db.Column(db.Text, nullable=True)
-    estaodo_correo = db.Column(db.Boolean, nullable=False, default=True)
+    foto = db.Column(db.Text, nullable=False)
+    dpi = db.Column(db.Text, nullable=False)
+    estado_correo = db.Column(db.Boolean, nullable=False, default=False)
 
 class USUARIOS(db.Model):
     __tablename__ = 'USUARIOS'
@@ -132,7 +132,7 @@ class APLICACION_EMPLEO(db.Model):
 def registrar_usuario():
     try:
         data = request.get_json()
-        if not data or not all(key in data for key in ['nombre', 'apellido', 'cui', 'genero', 'direccion', 'fechaNacimiento', 'telefono', 'correo', 'password']):
+        if not data or not all(key in data for key in ['nombre', 'apellido', 'cui', 'genero', 'direccion', 'fechaNacimiento', 'telefono', 'correo', 'password', 'foto', 'dpi']):
             return jsonify({'error': 'Todos los campos son requeridos'}), 400
 
         # Validar longitud del CUI
@@ -156,12 +156,15 @@ def registrar_usuario():
                 data['telefono'],      # p_telefono
                 data['correo'],        # p_correo
                 hashed_password,       # p_pass
+                data['foto'],
+                data['dpi'],
                 data['nombre'],        # p_nombre
                 data['apellido'],      # p_apellido
                 int(data['cui']),      # p_cui
                 data['genero'].lower(), # p_genero
                 data['direccion'],     # p_direccion
                 data['fechaNacimiento'] # p_fecha_nacimiento
+                
             ]) 
             conn.commit()
             
