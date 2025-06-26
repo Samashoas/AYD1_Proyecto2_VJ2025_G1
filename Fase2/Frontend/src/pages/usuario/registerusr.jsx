@@ -138,37 +138,36 @@ const RegisterUsuario = () => {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!validateForm()) return;
-    setIsLoading(true);
-    setErrors({});
+  e.preventDefault();
+  if (!validateForm()) return;
+  setIsLoading(true);
+  setErrors({});
+  
+  try {
+    // Preparar datos para enviar con la misma estructura que el JSON ejemplo
+    const dataToSend = {
+      nombre: formData.nombre,
+      apellido: formData.apellido,
+      cui: formData.cui,
+      genero: formData.genero,
+      direccion: formData.direccion,
+      fechaNacimiento: formData.fechaNacimiento,
+      telefono: formData.telefono,
+      correo: formData.correo,
+      password: formData.password,  // Nota: Si el backend espera 'passw' en lugar de 'password', cambia esto
+      foto: formData.foto,
+      dpi: formData.dpi,
+    };
     
-    try {
-      // Preparar datos para enviar
-      const dataToSend = {
-        nombre: formData.nombre,
-        apellido: formData.apellido,
-        cui: formData.cui,
-        genero: formData.genero,
-        direccion: formData.direccion,
-        telefono: formData.telefono,
-        fechaNacimiento: formData.fechaNacimiento,
-        correo: formData.correo,
-        passw: formData.password,  // El backend espera 'passw'
-        foto: formData.foto,       // Base64
-        dpi: formData.dpi,         // Base64
-        estado_correo: formData.estado_correo
-      };
-      
-      const response = await usuarioApi.registrar(dataToSend);
-      setSuccess(true);
-      setTimeout(() => navigate('/loginusr'), 3000);
-    } catch (err) {
-      setErrors({ general: err.message });
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    const response = await usuarioApi.registrar(dataToSend);
+    setSuccess(true);
+    setTimeout(() => navigate('/loginusr'), 3000);
+  } catch (err) {
+    setErrors({ general: err.message || 'Error al registrar el usuario' });
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   if (success) {
     return (

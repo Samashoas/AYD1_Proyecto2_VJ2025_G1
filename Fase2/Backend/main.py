@@ -13,7 +13,7 @@ import secrets
 import base64   
 
 DB_USER = "root"
-DB_PASSWORD = "Tarantula10%"
+DB_PASSWORD = "Tarantula10%" # 123
 DB_HOST = "localhost"
 DB_PORT = "3306"
 DB_NAME = "TechTrabajo"
@@ -156,8 +156,8 @@ def registrar_usuario():
                 data['telefono'],      # p_telefono
                 data['correo'],        # p_correo
                 hashed_password,       # p_pass
-                data['foto'],
-                data['dpi'],
+                data['foto'],          # p_foto
+                data['dpi'],           # p_dpi
                 data['nombre'],        # p_nombre
                 data['apellido'],      # p_apellido
                 int(data['cui']),      # p_cui

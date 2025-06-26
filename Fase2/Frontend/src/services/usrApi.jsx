@@ -35,7 +35,9 @@ export const usuarioAuth = {
       telefono: formData.telefono,
       fechaNacimiento: formData.fechaNacimiento,
       correo: formData.correo,
-      password: formData.password || formData.passw  // Aceptar ambos
+      password: formData.password || formData.passw,  // Aceptar ambos
+      foto: formData.foto,
+      dpi: formData.dpi,
     };
 
     const response = await fetch(`${API_BASE_URL}/registro/usuario`, {
