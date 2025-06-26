@@ -38,6 +38,9 @@ class INFO_USUARIOS(db.Model):
     telefono = db.Column(db.String(15), nullable=False)
     correo = db.Column(db.String(50), nullable=False, unique=True)
     passw = db.Column(db.String(128), nullable=False, unique=True)
+    foto = db.Column(db.Text, nullable=True)
+    dpi = db.Column(db.Text, nullable=True)
+    estaodo_correo = db.Column(db.Boolean, nullable=False, default=True)
 
 class USUARIOS(db.Model):
     __tablename__ = 'USUARIOS'
