@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Form, Button, Alert, Container, Row, Col, Card, FloatingLabel, Spinner } from 'react-bootstrap';
-import { FaUser, FaLock, FaEnvelope, FaIdCard, FaVenusMars, FaMapMarkerAlt, FaPhone, FaCalendarAlt } from 'react-icons/fa';
+import { FaUser, FaLock, FaEnvelope, FaIdCard, FaVenusMars, FaMapMarkerAlt, FaPhone, FaCalendarAlt, FaCamera, FaFilePdf, FaUpload } from 'react-icons/fa';
 import { usuarioApi } from '../../services/usrApi';
 
 const RegisterUsuario = () => {
@@ -16,11 +16,16 @@ const RegisterUsuario = () => {
     fechaNacimiento: '',
     correo: '',
     password: '',
-    confirmPassword: ''
+    confirmPassword: '',
+    foto: '',
+    dpi: '',
+    estado_correo: true
   });
   const [errors, setErrors] = useState({});
   const [success, setSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [fotoPreview, setFotoPreview] = useState(null);
+  const [dpiFileName, setDpiFileName] = useState('');
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -28,6 +33,74 @@ const RegisterUsuario = () => {
       ...formData,
       [name]: value
     });
+  };
+
+  // Función para convertir archivo a base64
+  const convertToBase64 = (file) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => {
+        // Remover el prefijo "data:image/jpeg;base64," o similar
+        const base64 = reader.result.split(',')[1];
+        resolve(base64);
+      };
+      reader.onerror = error => reject(error);
+    });
+  };
+
+  // Manejar subida de foto de perfil
+  const handleFotoChange = async (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      // Validar tipo de archivo
+      if (!file.type.startsWith('image/')) {
+        setErrors({...errors, foto: 'Solo se permiten archivos de imagen'});
+        return;
+      }
+      
+      // Validar tamaño (máximo 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        setErrors({...errors, foto: 'La imagen no debe superar los 5MB'});
+        return;
+      }
+
+      try {
+        const base64 = await convertToBase64(file);
+        setFormData({...formData, foto: base64});
+        setFotoPreview(URL.createObjectURL(file));
+        setErrors({...errors, foto: ''});
+      } catch (error) {
+        setErrors({...errors, foto: 'Error al procesar la imagen'});
+      }
+    }
+  };
+
+  // Manejar subida de DPI
+  const handleDpiChange = async (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      // Validar tipo de archivo
+      if (file.type !== 'application/pdf') {
+        setErrors({...errors, dpi: 'Solo se permiten archivos PDF'});
+        return;
+      }
+      
+      // Validar tamaño (máximo 10MB)
+      if (file.size > 10 * 1024 * 1024) {
+        setErrors({...errors, dpi: 'El PDF no debe superar los 10MB'});
+        return;
+      }
+
+      try {
+        const base64 = await convertToBase64(file);
+        setFormData({...formData, dpi: base64});
+        setDpiFileName(file.name);
+        setErrors({...errors, dpi: ''});
+      } catch (error) {
+        setErrors({...errors, dpi: 'Error al procesar el PDF'});
+      }
+    }
   };
 
   const validateForm = () => {
@@ -41,6 +114,8 @@ const RegisterUsuario = () => {
     if (!formData.direccion.trim()) newErrors.direccion = 'Dirección es requerida';
     if (!formData.telefono.trim()) newErrors.telefono = 'Teléfono es requerido';
     if (!formData.fechaNacimiento) newErrors.fechaNacimiento = 'Fecha de nacimiento es requerida';
+    if (!formData.foto) newErrors.foto = 'Foto de perfil es requerida';
+    if (!formData.dpi) newErrors.dpi = 'DPI es requerido';
     
     if (!formData.correo.trim()) {
       newErrors.correo = 'Email es requerido';
@@ -67,19 +142,28 @@ const RegisterUsuario = () => {
   if (!validateForm()) return;
   setIsLoading(true);
   setErrors({});
+  
   try {
-    // Enviar con el nombre de campo correcto
+    // Preparar datos para enviar con la misma estructura que el JSON ejemplo
     const dataToSend = {
-      ...formData,
-      passw: formData.password,  // El backend espera 'passw'
-      fechaNacimiento: formData.fechaNacimiento  // Mantener consistencia
+      nombre: formData.nombre,
+      apellido: formData.apellido,
+      cui: formData.cui,
+      genero: formData.genero,
+      direccion: formData.direccion,
+      fechaNacimiento: formData.fechaNacimiento,
+      telefono: formData.telefono,
+      correo: formData.correo,
+      password: formData.password,  // Nota: Si el backend espera 'passw' en lugar de 'password', cambia esto
+      foto: formData.foto,
+      dpi: formData.dpi,
     };
     
     const response = await usuarioApi.registrar(dataToSend);
     setSuccess(true);
     setTimeout(() => navigate('/loginusr'), 3000);
   } catch (err) {
-    setErrors({ general: err.message });
+    setErrors({ general: err.message || 'Error al registrar el usuario' });
   } finally {
     setIsLoading(false);
   }
@@ -138,6 +222,7 @@ const RegisterUsuario = () => {
                             onChange={handleChange}
                             isInvalid={!!errors.nombre}
                             className="border-2"
+                            disabled={isLoading}
                           />
                           <Form.Control.Feedback type="invalid">
                             {errors.nombre}
@@ -154,6 +239,7 @@ const RegisterUsuario = () => {
                             onChange={handleChange}
                             isInvalid={!!errors.apellido}
                             className="border-2"
+                            disabled={isLoading}
                           />
                           <Form.Control.Feedback type="invalid">
                             {errors.apellido}
@@ -173,6 +259,7 @@ const RegisterUsuario = () => {
                             onChange={handleChange}
                             isInvalid={!!errors.cui}
                             className="border-2"
+                            disabled={isLoading}
                           />
                           <Form.Control.Feedback type="invalid">
                             {errors.cui}
@@ -210,6 +297,7 @@ const RegisterUsuario = () => {
                         onChange={handleChange}
                         isInvalid={!!errors.direccion}
                         className="border-2"
+                        disabled={isLoading}
                       />
                       <Form.Control.Feedback type="invalid">
                         {errors.direccion}
@@ -227,6 +315,7 @@ const RegisterUsuario = () => {
                             onChange={handleChange}
                             isInvalid={!!errors.telefono}
                             className="border-2"
+                            disabled={isLoading}
                           />
                           <Form.Control.Feedback type="invalid">
                             {errors.telefono}
@@ -242,11 +331,90 @@ const RegisterUsuario = () => {
                             onChange={handleChange}
                             isInvalid={!!errors.fechaNacimiento}
                             className="border-2"
+                            disabled={isLoading}
                           />
                           <Form.Control.Feedback type="invalid">
                             {errors.fechaNacimiento}
                           </Form.Control.Feedback>
                         </FloatingLabel>
+                      </Col>
+                    </Row>
+                  </div>
+
+                  {/* Sección de documentos */}
+                  <div className="mb-4">
+                    <h5 className="mb-3 text-success">
+                      <FaIdCard className="me-2" />
+                      Documentos
+                    </h5>
+
+                    <Row>
+                      <Col md={6} className="mb-3">
+                        <Form.Group>
+                          <Form.Label className="fw-semibold">
+                            <FaCamera className="me-2" />
+                            Foto de Perfil*
+                          </Form.Label>
+                          <div className="d-flex flex-column align-items-center">
+                            {fotoPreview && (
+                              <div className="mb-3">
+                                <img 
+                                  src={fotoPreview} 
+                                  alt="Preview" 
+                                  className="rounded-circle border"
+                                  style={{ width: '100px', height: '100px', objectFit: 'cover' }}
+                                />
+                              </div>
+                            )}
+                            <Form.Control
+                              type="file"
+                              accept="image/*"
+                              onChange={handleFotoChange}
+                              isInvalid={!!errors.foto}
+                              className="border-2"
+                              disabled={isLoading}
+                            />
+                            <Form.Text className="text-muted small">
+                              Formato: JPG, PNG, GIF. Máximo 5MB
+                            </Form.Text>
+                            <Form.Control.Feedback type="invalid">
+                              {errors.foto}
+                            </Form.Control.Feedback>
+                          </div>
+                        </Form.Group>
+                      </Col>
+                      
+                      <Col md={6} className="mb-3">
+                        <Form.Group>
+                          <Form.Label className="fw-semibold">
+                            <FaFilePdf className="me-2" />
+                            DPI (PDF)*
+                          </Form.Label>
+                          <div className="d-flex flex-column">
+                            {dpiFileName && (
+                              <div className="mb-2">
+                                <Alert variant="info" className="py-2">
+                                  <FaFilePdf className="me-2" />
+                                  {dpiFileName}
+                                </Alert>
+                              </div>
+                            )}
+                            <Form.Control
+                              type="file"
+                              accept=".pdf"
+                              onChange={handleDpiChange}
+                              isInvalid={!!errors.dpi}
+                              className="border-2"
+                              disabled={isLoading}
+                            />
+                            <Form.Text className="text-muted small">
+                              Solo archivos PDF. Máximo 10MB
+                            </Form.Text>
+                            <Form.Control.Feedback type="invalid">
+                              {errors.dpi}
+                            </Form.Control.Feedback>
+                          </div>
+                        </Form.Group>
                       </Col>
                     </Row>
                   </div>
@@ -316,8 +484,24 @@ const RegisterUsuario = () => {
                   </div>
 
                   <div className="d-grid mb-3">
-                    <Button variant="success" type="submit" size="lg" className="py-2 fw-bold">
-                      Registrar Usuario
+                    <Button 
+                      variant="success" 
+                      type="submit" 
+                      size="lg" 
+                      className="py-2 fw-bold"
+                      disabled={isLoading}
+                    >
+                      {isLoading ? (
+                        <>
+                          <Spinner animation="border" size="sm" className="me-2" />
+                          Registrando...
+                        </>
+                      ) : (
+                        <>
+                          <FaUpload className="me-2" />
+                          Registrar Usuario
+                        </>
+                      )}
                     </Button>
                   </div>
 
