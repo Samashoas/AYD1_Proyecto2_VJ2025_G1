@@ -8,6 +8,7 @@ from sqlalchemy import create_engine
 from sqlalchemy import func
 from datetime import datetime, timedelta
 from sqlalchemy.exc import IntegrityError
+from flask_mail import Mail, Message
 import hashlib  
 import secrets  
 import base64   
@@ -30,6 +31,16 @@ app.config['JWT_SECRET_KEY'] = 'clave_super_secreta'
 db = SQLAlchemy(app)
 bcrypt = Bcrypt(app)
 jwt = JWTManager(app)
+
+#configuración del correo electrónico
+app.config['MAIL_USERNAME'] = 'techtrabajoayd1g1@gmail.com'
+app.config['MAIL_PASSWORD'] = 'rkve gdog atru edlg'
+app.config['MAIL_DEFAULT_SENDER'] = 'techtrabajoayd1g1@gmail.com'
+app.config['MAIL_SERVER'] = 'smtp.gmail.com'
+app.config['MAIL_PORT'] = 587
+app.config['MAIL_USE_TLS'] = True
+app.config['MAIL_USE_SSL'] = False
+mail = Mail(app)
 
 # ---------- Modelado de tablas ----------
 class INFO_USUARIOS(db.Model):
@@ -1945,36 +1956,84 @@ def marcar_como_finalista(empresa_data, aplicacion_id):
         cursor = conn.cursor()
         
         try:
-            # Verificar que la aplicación pertenece a esta empresa
-            cursor.execute("""
-                SELECT ae.id 
+            # Verificar que la aplicación pertenece a la empresa
+            verificacion_query = """
+                SELECT ae.id, ae.id_aplicante, e.nombre_puesto, emp.nombre as nombre_empresa, 
+                       emp.direccion, emp.correo as correo_empresa,
+                       u.nombre, u.apellido, iu.correo as correo_usuario
                 FROM APLICACION_EMPLEO ae
                 JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
                 JOIN EMPLEO e ON er.id_empleo = e.id
-                WHERE ae.id = %s AND e.id_Empresa = %s
-            """, (aplicacion_id, empresa_id))
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                JOIN USUARIOS u ON ae.id_aplicante = u.id
+                JOIN INFO_USUARIOS iu ON u.id_InfoUsuario = iu.id
+                WHERE ae.id = %s AND emp.id = %s AND ae.EstadoAplicacion != 'cancelado'
+            """
             
-            if not cursor.fetchone():
-                return jsonify({'error': 'Aplicación no encontrada'}), 404
+            cursor.execute(verificacion_query, (aplicacion_id, empresa_id))
+            aplicacion_info = cursor.fetchone()
+            
+            if not aplicacion_info:
+                return jsonify({'error': 'Aplicación no encontrada o no pertenece a tu empresa'}), 404
+            
+            # Extraer información para el correo
+            _, _, nombre_puesto, nombre_empresa, direccion_empresa, correo_empresa, nombre_usuario, apellido_usuario, correo_usuario = aplicacion_info
+            nombre_completo_usuario = f"{nombre_usuario} {apellido_usuario}"
             
             # Actualizar estado a finalista
             cursor.execute("""
                 UPDATE APLICACION_EMPLEO 
-                SET EstadoAplicacion = 'finalista', EstadoCV = 'visto'
+                SET EstadoAplicacion = 'finalista' 
                 WHERE id = %s
             """, (aplicacion_id,))
+            
             conn.commit()
             
-            return jsonify({
+            # Enviar correo de notificación
+            correo_enviado, mensaje_correo = enviar_correo_finalista(
+                correo_destinatario=correo_usuario,
+                nombre_destinatario=nombre_completo_usuario,
+                nombre_puesto=nombre_puesto,
+                nombre_empresa=nombre_empresa,
+                direccion_empresa=direccion_empresa,
+                correo_empresa=correo_empresa
+            )
+            
+            response_data = {
                 'message': 'Aplicante marcado como finalista exitosamente',
-                'aplicacion_id': aplicacion_id
-            }), 200
+                'aplicacion_id': aplicacion_id,
+                'nuevo_estado': 'finalista',
+                'correo_enviado': correo_enviado,
+                'mensaje_correo': mensaje_correo,
+                'datos_envio': {
+                    'destinatario': correo_usuario,
+                    'nombre_destinatario': nombre_completo_usuario,
+                    'puesto': nombre_puesto,
+                    'empresa': nombre_empresa
+                }
+            }
+            
+            if not correo_enviado:
+                response_data['warning'] = 'El estado se actualizó pero hubo un problema enviando el correo'
+            
+            return jsonify(response_data), 200
+            
+        except Exception as e:
+            conn.rollback()
+            error_msg = str(e)
+            print(f"Error en marcar_como_finalista: {error_msg}")
+            
+            if 'no encontrada' in error_msg:
+                return jsonify({'error': 'Aplicación no encontrada'}), 404
+            else:
+                return jsonify({'error': f'Error actualizando estado: {error_msg}'}), 500
             
         finally:
             cursor.close()
             conn.close()
             
     except Exception as e:
+        print(f"Error general en marcar_como_finalista: {str(e)}")
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
 # 3. Endpoint para marcar aplicante como no apto (finalizado)
@@ -2109,6 +2168,88 @@ def obtener_detalles_aplicacion(empresa_data, aplicacion_id):
 @app.route('/api/state', methods=['GET'])
 def get_state():
     return jsonify({"status": "API is running"}), 200
+
+# --------- Final de la fase 1 ----------
+# Función para mandar el correo electrónico a un finalista
+def enviar_correo_finalista(correo_destinatario, nombre_destinatario, nombre_puesto, nombre_empresa, direccion_empresa, correo_empresa):
+    try:
+        # Crear el mensaje
+        msg = Message(
+            subject=f'¡Felicidades! Fuiste seleccionado como finalista - {nombre_puesto}',
+            sender=('TechTrabajo', app.config['MAIL_DEFAULT_SENDER']), 
+            recipients=[correo_destinatario],
+            reply_to=correo_empresa  
+        )
+        
+        # Contenido del correo en HTML
+        msg.html = f"""
+        <html>
+        <head>
+            <style>
+                body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+                .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+                .header {{ background-color: #28a745; color: white; padding: 20px; text-align: center; }}
+                .content {{ padding: 20px; background-color: #f8f9fa; }}
+                .footer {{ background-color: #343a40; color: white; padding: 15px; text-align: center; }}
+                .highlight {{ background-color: #fff3cd; padding: 10px; border-left: 4px solid #ffc107; margin: 15px 0; }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h1>¡Felicidades {nombre_destinatario}!</h1>
+                    <h2>🎉 Fuiste seleccionado como finalista</h2>
+                </div>
+                
+                <div class="content">
+                    <p><strong>Estimado/a {nombre_destinatario},</strong></p>
+                    
+                    <p>Nos complace informarte que has sido seleccionado/a como <strong>finalista</strong> para el puesto de:</p>
+                    
+                    <div class="highlight">
+                        <h3>📋 {nombre_puesto}</h3>
+                        <p><strong>Empresa:</strong> {nombre_empresa}</p>
+                    </div>
+                    
+                    <p>Para continuar con el proceso de selección, debes acudir a nuestras oficinas ubicadas en:</p>
+                    
+                    <div class="highlight">
+                        <h4>📍 Dirección:</h4>
+                        <p><strong>{direccion_empresa}</strong></p>
+                    </div>
+                    
+                    <p>Allí recibirás más indicaciones sobre cómo continuar el proceso de selección.</p>
+                    
+                    <p><strong>Próximos pasos:</strong></p>
+                    <ul>
+                        <li>Presenta una identificación válida</li>
+                        <li>Menciona que vienes como finalista para el puesto de <strong>{nombre_puesto} o muestra este correo electrónico como prueba</strong></li>
+                    </ul>
+                    
+                    <p>Si tienes alguna pregunta, puedes contactarnos respondiendo a este correo.</p>
+                    
+                    <p><strong>¡Esperamos verte pronto!</strong></p>
+                </div>
+                
+                <div class="footer">
+                    <p><strong>{nombre_empresa}</strong></p>
+                    <p>📧 {correo_empresa}</p>
+                    <p>📍 {direccion_empresa}</p>
+                    <hr style="border-color: #6c757d;">
+                    <p><small>Este correo fue enviado a través de la plataforma TechTrabajo</small></p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+        
+        # Enviar el correo
+        mail.send(msg)
+        return True, "Correo enviado exitosamente"
+        
+    except Exception as e:
+        print(f"Error enviando correo: {str(e)}")
+        return False, f"Error enviando correo: {str(e)}"
 
 # ----------
 # Ejecución de la aplicación
