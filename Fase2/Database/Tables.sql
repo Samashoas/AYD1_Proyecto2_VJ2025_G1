@@ -131,3 +131,14 @@ CREATE TABLE IF NOT EXISTS REPORTAR_USUARIOS(
     id_usuario INT NOT NULL, FOREIGN KEY (id_usuario) REFERENCES USUARIOS(id),
     id_CatergoriaReporteU INT NOT NULL, FOREIGN KEY (id_CatergoriaReporteU) REFERENCES CATEGORIA_REPORTE_USUARIOS(id)
 );
+
+CREATE TABLE IF NOT EXISTS TOKENS_USUARIOS (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    id_info_usuario INT NOT NULL,
+    token VARCHAR(255) NOT NULL UNIQUE,
+    tipo ENUM('verificacion_email', 'recuperacion_password') NOT NULL,
+    usado BOOLEAN DEFAULT FALSE,
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    fecha_expiracion TIMESTAMP NOT NULL,
+    FOREIGN KEY (id_info_usuario) REFERENCES INFO_USUARIOS(id)
+);
