@@ -33,6 +33,7 @@ export const empresaAuth = {
       telefono: formData.telefono,
       correo: formData.email,
       passw: formData.password,
+      foto: formData.foto,
       id_GiroNegocio: formData.giroNegocioId
     };
     
@@ -224,6 +225,44 @@ export const aplicacionesEmpresaApi = {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`
       }
+    });
+    return handleResponse(response);
+  }
+};
+
+export const authEmpresaApi = {
+  // Solicitar token de recuperación de contraseña
+  solicitarRecuperacionPassword: async (correo) => {
+    const response = await fetch(`${API_BASE_URL}/auth/empresa/solicitar-recuperacion-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ correo })
+    });
+    return handleResponse(response);
+  },
+
+  // Cambiar contraseña con token
+  cambiarPasswordConToken: async (datosRecuperacion) => {
+    const response = await fetch(`${API_BASE_URL}/auth/empresa/cambiar-password-con-token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(datosRecuperacion)
+    });
+    return handleResponse(response);
+  },
+
+  // Verificar correo electrónico
+  verificarCorreo: async (correo, token) => {
+    const response = await fetch(`${API_BASE_URL}/auth/empresa/verificar-correo`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ correo, token })
     });
     return handleResponse(response);
   }
