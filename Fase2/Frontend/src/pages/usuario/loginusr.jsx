@@ -3,12 +3,15 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Form, Button, Alert, Container } from 'react-bootstrap';
 import { Envelope, Lock, PersonCheck } from 'react-bootstrap-icons';
 import { usuarioApi } from '../../services/usrApi';
+import VerificacionCorreoModal from '../inicio/usrModalVerifymail';
 
 const LoginUsuario = ({ rol, setRol }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showVerificacionModal, setShowVerificacionModal] = useState(false);
+  const [datosUsuario, setDatosUsuario] = useState(null);
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -18,14 +21,28 @@ const LoginUsuario = ({ rol, setRol }) => {
 
     try {
       const data = await usuarioApi.login(email, password);
-      localStorage.setItem('usuario_token', data.access_token);
-      localStorage.setItem('usuario_data', JSON.stringify(data.user_data));
-      setRol('user');
-      navigate('/usuario/usr');
+      if (data.verificacion && !data.verificacion.correo_verificado) {
+        setDatosUsuario(data);
+        setShowVerificacionModal(true);
+      } else {
+        localStorage.setItem('usuario_token', data.access_token);
+        localStorage.setItem('usuario_data', JSON.stringify(data.user_data));
+        setRol('user');
+        navigate('/usuario/usr');
+      }
     } catch (err) {
       setError(err.message);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleVerificacionExitosa = () => {
+    if (datosUsuario) {
+      localStorage.setItem('usuario_token', datosUsuario.access_token);
+      localStorage.setItem('usuario_data', JSON.stringify(datosUsuario.user_data));
+      setRol('user');
+      navigate('/usuario/usr');
     }
   };
 
@@ -96,7 +113,15 @@ const LoginUsuario = ({ rol, setRol }) => {
                   </>
                 )}
               </Button>
-
+              <div className="text-center mt-3">
+                <span className="text-muted">¿No recuerdas tu contraseña? </span>
+                <Link 
+                  to="/usuario/recuperar-password" 
+                  className="text-warning text-decoration-none fw-semibold"
+                >
+                  Recupera tu contraseña
+                </Link>
+              </div>
               <div className="text-center mt-3">
                 <span className="text-muted">¿No tienes cuenta? </span>
                 <Link 
@@ -110,6 +135,13 @@ const LoginUsuario = ({ rol, setRol }) => {
           </div>
         </div>
       </Container>
+
+      <VerificacionCorreoModal 
+        show={showVerificacionModal}
+        onHide={() => setShowVerificacionModal(false)}
+        correoUsuario={datosUsuario?.user_data?.correo || email}
+        onVerificacionExitosa={handleVerificacionExitosa}
+      />
 
       <footer className="bg-dark text-white text-center py-3 mt-auto">
         <Container>

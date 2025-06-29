@@ -8,28 +8,36 @@ from sqlalchemy import create_engine
 from sqlalchemy import func
 from datetime import datetime, timedelta
 from sqlalchemy.exc import IntegrityError
+from flask_mail import Mail, Message
 import hashlib  
 import secrets  
 import base64   
 
-DB_USER = "root"
-DB_PASSWORD = "1234"
-DB_HOST = "localhost"
-DB_PORT = "3306"
-DB_NAME = "TechTrabajo"
+# No cambiar, se mandará a un .env cuando terminemos el proyecto
+DB_USER = 'admin'
+DB_PASSWORD = 'AYD1_G1_Proyecto2F2'
+DB_HOST = "techtrabajog1.c3o2y2yem9vz.us-east-2.rds.amazonaws.com"
+DB_PORT = '3306'
+DB_NAME = 'TechTrabajo'
 
 engine = create_engine(f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}")
 
 app = Flask(__name__)
-CORS(app, origins=['http://localhost:5173', 'http://127.0.0.1:5173'], 
-     methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-     allow_headers=['Content-Type', 'Authorization'])
+CORS(app)
 app.config['SQLALCHEMY_DATABASE_URI'] = f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['JWT_SECRET_KEY'] = 'clave_super_secreta'
+app.config['MAIL_USERNAME'] = 'techtrabajoayd1g1@gmail.com'
+app.config['MAIL_PASSWORD'] = 'rkve gdog atru edlg'
+app.config['MAIL_DEFAULT_SENDER'] = 'techtrabajoayd1g1@gmail.com'
+app.config['MAIL_SERVER'] = 'smtp.gmail.com'
+app.config['MAIL_PORT'] = 587
+app.config['MAIL_USE_TLS'] = True
+app.config['MAIL_USE_SSL'] = False
 db = SQLAlchemy(app)
 bcrypt = Bcrypt(app)
 jwt = JWTManager(app)
+mail = Mail(app)
 
 # ---------- Modelado de tablas ----------
 class INFO_USUARIOS(db.Model):
@@ -38,6 +46,9 @@ class INFO_USUARIOS(db.Model):
     telefono = db.Column(db.String(15), nullable=False)
     correo = db.Column(db.String(50), nullable=False, unique=True)
     passw = db.Column(db.String(128), nullable=False, unique=True)
+    foto = db.Column(db.Text, nullable=False)
+    dpi = db.Column(db.Text, nullable=False)
+    estado_correo = db.Column(db.Boolean, nullable=False, default=False)
 
 class USUARIOS(db.Model):
     __tablename__ = 'USUARIOS'
@@ -65,6 +76,7 @@ class EMPRESA(db.Model):
     telefono = db.Column(db.String(15), nullable=False)
     correo = db.Column(db.String(50), nullable=False, unique=True)
     passw = db.Column(db.String(100), nullable=False, unique=True)
+    foto = db.Column(db.Text, nullable=False)
     id_GiroNegocio = db.Column(db.Integer, db.ForeignKey('GIRO_NEGOCIO.id'), nullable=False)
     aceptado = db.Column(db.Boolean, nullable=False, default=False)
     estado = db.Column(db.Boolean, nullable=False, default=True)
@@ -122,6 +134,48 @@ class APLICACION_EMPLEO(db.Model):
     EstadoCV = db.Column(db.Enum('no visto', 'visto'), nullable=False, default='no visto')
     EstadoAplicacion = db.Column(db.Enum('en proceso', 'finalista', 'cancelado', 'Finalizado'), nullable=False, default='en proceso') 
 
+# Modelado de tablas para la fase 2
+class CALIFICACION_EMPRESA(db.Model):
+    __tablename__ = 'CALIFICACION_EMPRESA'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    calificacion = db.Column(db.Integer, nullable=False)
+    descripccion = db.Column(db.Text, nullable=False)
+    id_empresa = db.Column(db.Integer, db.ForeignKey('EMPRESA.id'), nullable=False)
+
+class CATEGORIAS_REPORTES_EMPRESAS(db.Model):
+    __tablename__ = 'CATEGORIAS_REPORTES_EMPRESAS'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    categoria = db.Column(db.String(30), nullable=True)
+
+class REPORTAR_EMPRESA(db.Model):
+    __tablename__ = 'REPORTAR_EMPRESA'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    descripccion = db.Column(db.Text, nullable=True)
+    id_Empresa = db.Column(db.Integer, db.ForeignKey('EMPRESA.id'), nullable=False)
+    id_CatergoriaReporteE = db.Column(db.Integer, db.ForeignKey('CATEGORIAS_REPORTES_EMPRESAS.id'), nullable=False)
+
+class CATEGORIA_REPORTE_USUARIOS(db.Model):
+    __tablename__ = 'CATEGORIA_REPORTE_USUARIOS'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    categoria = db.Column(db.String(30), nullable=True)
+
+class REPORTAR_USUARIOS(db.Model):
+    __tablename__ = 'REPORTAR_USUARIOS'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    descripccion = db.Column(db.Text, nullable=True)
+    id_usuario = db.Column(db.Integer, db.ForeignKey('USUARIOS.id'), nullable=False)
+    id_CatergoriaReporteU = db.Column(db.Integer, db.ForeignKey('CATEGORIA_REPORTE_USUARIOS.id'), nullable=False)
+
+class TOKENS_USUARIOS(db.Model):
+    __tablename__ = 'TOKENS_USUARIOS'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id_info_usuario = db.Column(db.Integer, db.ForeignKey('INFO_USUARIOS.id'), nullable=False)
+    token = db.Column(db.String(255), nullable=False, unique=True)
+    tipo = db.Column(db.Enum('verificacion_email', 'recuperacion_password'), nullable=False)
+    usado = db.Column(db.Boolean, nullable=False, default=False)
+    fecha_creacion = db.Column(db.DateTime, nullable=False, default=func.now())
+    fecha_expiracion = db.Column(db.DateTime, nullable=False)
+
 # ---------- Endpoints de registro y autenticación ----------
 
 # Endpoint para registrar a un nuevo usuario
@@ -129,7 +183,7 @@ class APLICACION_EMPLEO(db.Model):
 def registrar_usuario():
     try:
         data = request.get_json()
-        if not data or not all(key in data for key in ['nombre', 'apellido', 'cui', 'genero', 'direccion', 'fechaNacimiento', 'telefono', 'correo', 'password']):
+        if not data or not all(key in data for key in ['nombre', 'apellido', 'cui', 'genero', 'direccion', 'fechaNacimiento', 'telefono', 'correo', 'password', 'foto', 'dpi']):
             return jsonify({'error': 'Todos los campos son requeridos'}), 400
 
         # Validar longitud del CUI
@@ -147,27 +201,54 @@ def registrar_usuario():
         cursor = conn.cursor()
 
         try:
-            # Llamar al stored procedure con el orden correcto de parámetros
-            # Orden según el SP: telefono, correo, passw, nombre, apellido, cui, genero, direccion, fecha_nacimiento
             cursor.callproc('sp_register_new_user', [ 
-                data['telefono'],      # p_telefono
-                data['correo'],        # p_correo
-                hashed_password,       # p_pass
-                data['nombre'],        # p_nombre
-                data['apellido'],      # p_apellido
-                int(data['cui']),      # p_cui
-                data['genero'].lower(), # p_genero
-                data['direccion'],     # p_direccion
-                data['fechaNacimiento'] # p_fecha_nacimiento
+                data['telefono'],
+                data['correo'],
+                hashed_password,
+                data['foto'],
+                data['dpi'],
+                data['nombre'],
+                data['apellido'],
+                int(data['cui']),
+                data['genero'].lower(),
+                data['direccion'],
+                data['fechaNacimiento']
             ]) 
             conn.commit()
             
+            # Obtener el ID del usuario recién creado
+            cursor.execute("SELECT id FROM INFO_USUARIOS WHERE correo = %s", (data['correo'],))
+            info_usuario_id = cursor.fetchone()[0]
+            
+            # Generar token de verificación
+            token_verificacion = generar_token_unico()
+            fecha_expiracion = datetime.utcnow() + timedelta(hours=24)
+            
+            # Guardar token en la base de datos
+            cursor.execute("""
+                INSERT INTO TOKENS_USUARIOS (id_info_usuario, token, tipo, fecha_expiracion)
+                VALUES (%s, %s, 'verificacion_email', %s)
+            """, (info_usuario_id, token_verificacion, fecha_expiracion))
+            conn.commit()
+            
+            # Enviar correo de verificación
+            nombre_completo = f"{data['nombre']} {data['apellido']}"
+            correo_enviado, mensaje_correo = enviar_correo_verificacion(
+                data['correo'], 
+                nombre_completo, 
+                token_verificacion
+            )
+            
             return jsonify({
-                'message': 'Usuario registrado exitosamente',
+                'message': 'Usuario registrado exitosamente. Revisa tu correo para verificar tu cuenta.',
                 'usuario': {
                     'nombre': data['nombre'],
                     'apellido': data['apellido'],
                     'correo': data['correo']
+                },
+                'verificacion': {
+                    'correo_enviado': correo_enviado,
+                    'mensaje': 'Se ha enviado un código de verificación a tu correo electrónico'
                 }
             }), 201
         
@@ -187,7 +268,7 @@ def registrar_usuario():
         except Exception as e:
             conn.rollback()
             error_msg = str(e)
-            print(f"Error en registro: {error_msg}")  # Para debug
+            print(f"Error en registro: {error_msg}")
             return jsonify({'error': f'Error al registrar usuario: {error_msg}'}), 500
         
         finally:
@@ -202,7 +283,7 @@ def registrar_usuario():
 def registrar_empresa():
     try:
         data = request.get_json()
-        if not data or not all(key in data for key in ['nombre', 'nit', 'direccion', 'correo', 'passw', 'id_GiroNegocio', 'telefono']):
+        if not data or not all(key in data for key in ['nombre', 'nit', 'direccion', 'correo', 'passw', 'foto', 'id_GiroNegocio', 'telefono']):
             return jsonify({"error": "Datos incompletos"}), 400
         
         if len(str(data['nit'])) != 9:
@@ -219,6 +300,7 @@ def registrar_empresa():
                 data['direccion'],
                 data['correo'],
                 hashed_password,
+                data['foto'],
                 int(data['id_GiroNegocio']),
                 data['telefono']
             ])
@@ -287,7 +369,8 @@ def login_usuario():
                 'correo': info_usuario.correo,
                 'nombre_completo': f"{usuario.nombre} {usuario.apellido}",
                 'role': 'usuario',
-                'login_time': datetime.utcnow().isoformat()
+                'login_time': datetime.utcnow().isoformat(),
+                'correo_verificado': info_usuario.estado_correo  # Agregar estado de verificación
             }
         )
         
@@ -301,12 +384,16 @@ def login_usuario():
                 "apellido": usuario.apellido,
                 "correo": info_usuario.correo,
                 "telefono": info_usuario.telefono
+            },
+            "verificacion": {
+                "correo_verificado": info_usuario.estado_correo,
+                "requiere_verificacion": not info_usuario.estado_correo
             }
         }), 200
         
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
-    
+
 @app.route('/api/login/empresa', methods=['POST'])
 def login_empresa():
     try:
@@ -1936,6 +2023,87 @@ def descargar_cv_aplicante(empresa_data, aplicacion_id):
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
+# Función para mandar el correo electrónico a un finalista
+def enviar_correo_finalista(correo_destinatario, nombre_destinatario, nombre_puesto, nombre_empresa, direccion_empresa, correo_empresa):
+    try:
+        # Crear el mensaje
+        msg = Message(
+            subject=f'¡Felicidades! Fuiste seleccionado como finalista - {nombre_puesto}',
+            sender=('TechTrabajo', app.config['MAIL_DEFAULT_SENDER']), 
+            recipients=[correo_destinatario],
+            reply_to=correo_empresa  
+        )
+        
+        # Contenido del correo en HTML
+        msg.html = f"""
+        <html>
+        <head>
+            <style>
+                body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+                .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+                .header {{ background-color: #28a745; color: white; padding: 20px; text-align: center; }}
+                .content {{ padding: 20px; background-color: #f8f9fa; }}
+                .footer {{ background-color: #343a40; color: white; padding: 15px; text-align: center; }}
+                .highlight {{ background-color: #fff3cd; padding: 10px; border-left: 4px solid #ffc107; margin: 15px 0; }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h1>¡Felicidades {nombre_destinatario}!</h1>
+                    <h2>🎉 Fuiste seleccionado como finalista</h2>
+                </div>
+                
+                <div class="content">
+                    <p><strong>Estimado/a {nombre_destinatario},</strong></p>
+                    
+                    <p>Nos complace informarte que has sido seleccionado/a como <strong>finalista</strong> para el puesto de:</p>
+                    
+                    <div class="highlight">
+                        <h3>📋 {nombre_puesto}</h3>
+                        <p><strong>Empresa:</strong> {nombre_empresa}</p>
+                    </div>
+                    
+                    <p>Para continuar con el proceso de selección, debes acudir a nuestras oficinas ubicadas en:</p>
+                    
+                    <div class="highlight">
+                        <h4>📍 Dirección:</h4>
+                        <p><strong>{direccion_empresa}</strong></p>
+                    </div>
+                    
+                    <p>Allí recibirás más indicaciones sobre cómo continuar el proceso de selección.</p>
+                    
+                    <p><strong>Próximos pasos:</strong></p>
+                    <ul>
+                        <li>Presenta una identificación válida</li>
+                        <li>Menciona que vienes como finalista para el puesto de <strong>{nombre_puesto} o muestra este correo electrónico como prueba</strong></li>
+                    </ul>
+                    
+                    <p>Si tienes alguna pregunta, puedes contactarnos respondiendo a este correo.</p>
+                    
+                    <p><strong>¡Esperamos verte pronto!</strong></p>
+                </div>
+                
+                <div class="footer">
+                    <p><strong>{nombre_empresa}</strong></p>
+                    <p>📧 {correo_empresa}</p>
+                    <p>📍 {direccion_empresa}</p>
+                    <hr style="border-color: #6c757d;">
+                    <p><small>Este correo fue enviado a través de la plataforma TechTrabajo</small></p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+        
+        # Enviar el correo
+        mail.send(msg)
+        return True, "Correo enviado exitosamente"
+        
+    except Exception as e:
+        print(f"Error enviando correo: {str(e)}")
+        return False, f"Error enviando correo: {str(e)}"
+
 @app.route('/api/empresa/aplicacion/<int:aplicacion_id>/finalista', methods=['PUT'])
 @empresa_required
 def marcar_como_finalista(empresa_data, aplicacion_id):
@@ -1945,36 +2113,84 @@ def marcar_como_finalista(empresa_data, aplicacion_id):
         cursor = conn.cursor()
         
         try:
-            # Verificar que la aplicación pertenece a esta empresa
-            cursor.execute("""
-                SELECT ae.id 
+            # Verificar que la aplicación pertenece a la empresa
+            verificacion_query = """
+                SELECT ae.id, ae.id_aplicante, e.nombre_puesto, emp.nombre as nombre_empresa, 
+                       emp.direccion, emp.correo as correo_empresa,
+                       u.nombre, u.apellido, iu.correo as correo_usuario
                 FROM APLICACION_EMPLEO ae
                 JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
                 JOIN EMPLEO e ON er.id_empleo = e.id
-                WHERE ae.id = %s AND e.id_Empresa = %s
-            """, (aplicacion_id, empresa_id))
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                JOIN USUARIOS u ON ae.id_aplicante = u.id
+                JOIN INFO_USUARIOS iu ON u.id_InfoUsuario = iu.id
+                WHERE ae.id = %s AND emp.id = %s AND ae.EstadoAplicacion != 'cancelado'
+            """
             
-            if not cursor.fetchone():
-                return jsonify({'error': 'Aplicación no encontrada'}), 404
+            cursor.execute(verificacion_query, (aplicacion_id, empresa_id))
+            aplicacion_info = cursor.fetchone()
+            
+            if not aplicacion_info:
+                return jsonify({'error': 'Aplicación no encontrada o no pertenece a tu empresa'}), 404
+            
+            # Extraer información para el correo
+            _, _, nombre_puesto, nombre_empresa, direccion_empresa, correo_empresa, nombre_usuario, apellido_usuario, correo_usuario = aplicacion_info
+            nombre_completo_usuario = f"{nombre_usuario} {apellido_usuario}"
             
             # Actualizar estado a finalista
             cursor.execute("""
                 UPDATE APLICACION_EMPLEO 
-                SET EstadoAplicacion = 'finalista', EstadoCV = 'visto'
+                SET EstadoAplicacion = 'finalista' 
                 WHERE id = %s
             """, (aplicacion_id,))
+            
             conn.commit()
             
-            return jsonify({
+            # Enviar correo de notificación
+            correo_enviado, mensaje_correo = enviar_correo_finalista(
+                correo_destinatario=correo_usuario,
+                nombre_destinatario=nombre_completo_usuario,
+                nombre_puesto=nombre_puesto,
+                nombre_empresa=nombre_empresa,
+                direccion_empresa=direccion_empresa,
+                correo_empresa=correo_empresa
+            )
+            
+            response_data = {
                 'message': 'Aplicante marcado como finalista exitosamente',
-                'aplicacion_id': aplicacion_id
-            }), 200
+                'aplicacion_id': aplicacion_id,
+                'nuevo_estado': 'finalista',
+                'correo_enviado': correo_enviado,
+                'mensaje_correo': mensaje_correo,
+                'datos_envio': {
+                    'destinatario': correo_usuario,
+                    'nombre_destinatario': nombre_completo_usuario,
+                    'puesto': nombre_puesto,
+                    'empresa': nombre_empresa
+                }
+            }
+            
+            if not correo_enviado:
+                response_data['warning'] = 'El estado se actualizó pero hubo un problema enviando el correo'
+            
+            return jsonify(response_data), 200
+            
+        except Exception as e:
+            conn.rollback()
+            error_msg = str(e)
+            print(f"Error en marcar_como_finalista: {error_msg}")
+            
+            if 'no encontrada' in error_msg:
+                return jsonify({'error': 'Aplicación no encontrada'}), 404
+            else:
+                return jsonify({'error': f'Error actualizando estado: {error_msg}'}), 500
             
         finally:
             cursor.close()
             conn.close()
             
     except Exception as e:
+        print(f"Error general en marcar_como_finalista: {str(e)}")
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
 # 3. Endpoint para marcar aplicante como no apto (finalizado)
@@ -2109,6 +2325,390 @@ def obtener_detalles_aplicacion(empresa_data, aplicacion_id):
 @app.route('/api/state', methods=['GET'])
 def get_state():
     return jsonify({"status": "API is running"}), 200
+
+# ---------- Fase 2 - Endpoints de usuario ----------
+# Funciones auxiliares para tokens y correos
+def generar_token_unico():
+    return str(secrets.randbelow(900000) + 100000)
+
+def enviar_correo_verificacion(correo_destinatario, nombre_destinatario, token):
+    try:
+        msg = Message(
+            subject='Verifica tu correo electrónico - TechTrabajo',
+            sender=('TechTrabajo', app.config['MAIL_DEFAULT_SENDER']),
+            recipients=[correo_destinatario]
+        )
+        
+        msg.html = f"""
+        <html>
+        <head>
+            <style>
+                body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+                .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+                .header {{ background-color: #007bff; color: white; padding: 20px; text-align: center; }}
+                .content {{ padding: 20px; background-color: #f8f9fa; }}
+                .token-box {{ background-color: #e9ecef; padding: 20px; text-align: center; font-size: 24px; font-weight: bold; border-radius: 5px; margin: 20px 0; }}
+                .footer {{ background-color: #343a40; color: white; padding: 15px; text-align: center; }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h1>🔐 TechTrabajo</h1>
+                    <h2>Verificación de Correo Electrónico</h2>
+                </div>
+                
+                <div class="content">
+                    <p><strong>Hola {nombre_destinatario},</strong></p>
+                    
+                    <p>¡Bienvenido a TechTrabajo! Para completar tu registro, necesitas verificar tu correo electrónico.</p>
+                    
+                    <p>Tu código de verificación es:</p>
+                    
+                    <div class="token-box">
+                        {token}
+                    </div>
+                    
+                    <p><strong>Instrucciones:</strong></p>
+                    <ul>
+                        <li>Inicia sesión en TechTrabajo</li>
+                        <li>Ingresa este código cuando se te solicite</li>
+                        <li>Este código expira en 24 horas</li>
+                    </ul>
+                    
+                    <p>Si no solicitaste esta verificación, puedes ignorar este correo.</p>
+                </div>
+                
+                <div class="footer">
+                    <p><strong>TechTrabajo</strong> - Tu plataforma de empleos</p>
+                    <p><small>Este es un correo automático, no responder</small></p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+        
+        mail.send(msg)
+        return True, "Correo de verificación enviado exitosamente"
+        
+    except Exception as e:
+        return False, f"Error enviando correo: {str(e)}"
+
+def enviar_correo_recuperacion_password(correo_destinatario, nombre_destinatario, token):
+    try:
+        msg = Message(
+            subject='Recuperación de Contraseña - TechTrabajo',
+            sender=('TechTrabajo', app.config['MAIL_DEFAULT_SENDER']),
+            recipients=[correo_destinatario]
+        )
+        
+        msg.html = f"""
+        <html>
+        <head>
+            <style>
+                body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+                .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+                .header {{ background-color: #dc3545; color: white; padding: 20px; text-align: center; }}
+                .content {{ padding: 20px; background-color: #f8f9fa; }}
+                .token-box {{ background-color: #fff3cd; padding: 20px; text-align: center; font-size: 24px; font-weight: bold; border-radius: 5px; margin: 20px 0; border: 2px solid #ffc107; }}
+                .footer {{ background-color: #343a40; color: white; padding: 15px; text-align: center; }}
+                .warning {{ background-color: #f8d7da; padding: 10px; border-left: 4px solid #dc3545; margin: 15px 0; }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h1>🔒 TechTrabajo</h1>
+                    <h2>Recuperación de Contraseña</h2>
+                </div>
+                
+                <div class="content">
+                    <p><strong>Hola {nombre_destinatario},</strong></p>
+                    
+                    <p>Hemos recibido una solicitud para restablecer la contraseña de tu cuenta.</p>
+                    
+                    <p>Tu código de recuperación es:</p>
+                    
+                    <div class="token-box">
+                        {token}
+                    </div>
+                    
+                    <p><strong>Instrucciones:</strong></p>
+                    <ul>
+                        <li>Ve a la página de "Recuperar Contraseña" en TechTrabajo</li>
+                        <li>Ingresa este código junto con tu nueva contraseña</li>
+                        <li>Este código expira en 1 hora por seguridad</li>
+                    </ul>
+                    
+                    <div class="warning">
+                        <strong>⚠️ Importante:</strong> Si no solicitaste este cambio, ignora este correo y tu contraseña permanecerá sin cambios.
+                    </div>
+                </div>
+                
+                <div class="footer">
+                    <p><strong>TechTrabajo</strong> - Tu plataforma de empleos</p>
+                    <p><small>Este es un correo automático, no responder</small></p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+        
+        mail.send(msg)
+        return True, "Correo de recuperación enviado exitosamente"
+        
+    except Exception as e:
+        return False, f"Error enviando correo: {str(e)}"
+
+@app.route('/api/auth/solicitar-recuperacion-password', methods=['POST'])
+def solicitar_recuperacion_password():
+    """Solicitar token de recuperación de contraseña"""
+    try:
+        data = request.get_json()
+        if not data or 'correo' not in data:
+            return jsonify({'error': 'El correo electrónico es requerido'}), 400
+        
+        correo = data['correo'].strip().lower()
+        
+        # Buscar usuario por correo
+        info_usuario = INFO_USUARIOS.query.filter_by(correo=correo).first()
+        if not info_usuario:
+            # Por seguridad, no revelamos si el correo existe o no
+            return jsonify({
+                'message': 'Si el correo existe en nuestro sistema, recibirás un código de recuperación'
+            }), 200
+        
+        # Buscar datos del usuario
+        usuario = USUARIOS.query.filter_by(id_InfoUsuario=info_usuario.id).first()
+        if not usuario or not usuario.estado:
+            return jsonify({
+                'message': 'Si el correo existe en nuestro sistema, recibirás un código de recuperación'
+            }), 200
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Invalidar tokens de recuperación anteriores
+            cursor.execute("""
+                UPDATE TOKENS_USUARIOS 
+                SET usado = TRUE 
+                WHERE id_info_usuario = %s AND tipo = 'recuperacion_password' AND usado = FALSE
+            """, (info_usuario.id,))
+            
+            # Generar nuevo token
+            token_recuperacion = generar_token_unico()
+            fecha_expiracion = datetime.utcnow() + timedelta(hours=1)  # 1 hora de validez
+            
+            # Guardar nuevo token
+            cursor.execute("""
+                INSERT INTO TOKENS_USUARIOS (id_info_usuario, token, tipo, fecha_expiracion)
+                VALUES (%s, %s, 'recuperacion_password', %s)
+            """, (info_usuario.id, token_recuperacion, fecha_expiracion))
+            
+            conn.commit()
+            
+            # Enviar correo
+            nombre_completo = f"{usuario.nombre} {usuario.apellido}"
+            correo_enviado, mensaje_correo = enviar_correo_recuperacion_password(
+                correo, 
+                nombre_completo, 
+                token_recuperacion
+            )
+            
+            return jsonify({
+                'message': 'Si el correo existe en nuestro sistema, recibirás un código de recuperación',
+                'detalles': {
+                    'correo_enviado': correo_enviado,
+                    'expiracion': '1 hora'
+                }
+            }), 200
+            
+        except Exception as e:
+            conn.rollback()
+            print(f"Error en solicitar_recuperacion_password: {str(e)}")
+            return jsonify({'error': 'Error procesando solicitud'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+    
+    except Exception as e:
+        print(f"Error general en solicitar_recuperacion_password: {str(e)}")
+        return jsonify({'error': 'Error en el servidor'}), 500
+
+@app.route('/api/auth/cambiar-password-con-token', methods=['POST'])
+def cambiar_password_con_token():
+    """Cambiar contraseña usando token de recuperación"""
+    try:
+        data = request.get_json()
+        required_fields = ['correo', 'token', 'nueva_password', 'confirmar_password']
+        
+        if not data or not all(key in data for key in required_fields):
+            return jsonify({'error': 'Todos los campos son requeridos'}), 400
+        
+        correo = data['correo'].strip().lower()
+        token = data['token'].strip()
+        nueva_password = data['nueva_password']
+        confirmar_password = data['confirmar_password']
+        
+        # Validar que las contraseñas coincidan
+        if nueva_password != confirmar_password:
+            return jsonify({'error': 'Las contraseñas no coinciden'}), 400
+        
+        # Validar longitud mínima de contraseña
+        if len(nueva_password) < 6:
+            return jsonify({'error': 'La contraseña debe tener al menos 6 caracteres'}), 400
+        
+        # Buscar usuario
+        info_usuario = INFO_USUARIOS.query.filter_by(correo=correo).first()
+        if not info_usuario:
+            return jsonify({'error': 'Correo electrónico no encontrado'}), 404
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar token
+            cursor.execute("""
+                SELECT id, fecha_expiracion 
+                FROM TOKENS_USUARIOS 
+                WHERE id_info_usuario = %s 
+                  AND token = %s 
+                  AND tipo = 'recuperacion_password' 
+                  AND usado = FALSE
+                ORDER BY fecha_creacion DESC 
+                LIMIT 1
+            """, (info_usuario.id, token))
+            
+            token_data = cursor.fetchone()
+            if not token_data:
+                return jsonify({'error': 'Token inválido o ya utilizado'}), 400
+            
+            token_id, fecha_expiracion = token_data
+            
+            # Verificar expiración
+            if datetime.utcnow() > fecha_expiracion:
+                return jsonify({'error': 'El token ha expirado. Solicita uno nuevo.'}), 400
+            
+            # Encriptar nueva contraseña
+            nueva_password_hash = bcrypt.generate_password_hash(nueva_password).decode('utf-8')
+            
+            # Actualizar contraseña
+            cursor.execute("""
+                UPDATE INFO_USUARIOS 
+                SET passw = %s 
+                WHERE id = %s
+            """, (nueva_password_hash, info_usuario.id))
+            
+            # Marcar token como usado
+            cursor.execute("""
+                UPDATE TOKENS_USUARIOS 
+                SET usado = TRUE 
+                WHERE id = %s
+            """, (token_id,))
+            
+            conn.commit()
+            
+            return jsonify({
+                'message': 'Contraseña actualizada exitosamente',
+                'correo': correo
+            }), 200
+            
+        except Exception as e:
+            conn.rollback()
+            print(f"Error en cambiar_password_con_token: {str(e)}")
+            return jsonify({'error': 'Error actualizando contraseña'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+    
+    except Exception as e:
+        print(f"Error general en cambiar_password_con_token: {str(e)}")
+        return jsonify({'error': 'Error en el servidor'}), 500
+    
+@app.route('/api/auth/verificar-correo', methods=['POST'])
+def verificar_correo_electronico():
+    """Verificar correo electrónico con token"""
+    try:
+        data = request.get_json()
+        if not data or not all(key in data for key in ['correo', 'token']):
+            return jsonify({'error': 'Correo y token son requeridos'}), 400
+        
+        correo = data['correo'].strip().lower()
+        token = data['token'].strip()
+        
+        # Buscar usuario
+        info_usuario = INFO_USUARIOS.query.filter_by(correo=correo).first()
+        if not info_usuario:
+            return jsonify({'error': 'Usuario no encontrado'}), 404
+        
+        # Verificar si ya está verificado
+        if info_usuario.estado_correo:
+            return jsonify({'message': 'El correo ya está verificado'}), 200
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar token
+            cursor.execute("""
+                SELECT id, fecha_expiracion 
+                FROM TOKENS_USUARIOS 
+                WHERE id_info_usuario = %s 
+                  AND token = %s 
+                  AND tipo = 'verificacion_email' 
+                  AND usado = FALSE
+                ORDER BY fecha_creacion DESC 
+                LIMIT 1
+            """, (info_usuario.id, token))
+            
+            token_data = cursor.fetchone()
+            if not token_data:
+                return jsonify({'error': 'Token inválido o ya utilizado'}), 400
+            
+            token_id, fecha_expiracion = token_data
+            
+            # Verificar expiración
+            if datetime.utcnow() > fecha_expiracion:
+                return jsonify({'error': 'El token ha expirado. Contacta soporte para obtener uno nuevo.'}), 400
+            
+            # Actualizar estado del correo
+            cursor.execute("""
+                UPDATE INFO_USUARIOS 
+                SET estado_correo = TRUE 
+                WHERE id = %s
+            """, (info_usuario.id,))
+            
+            # Marcar token como usado
+            cursor.execute("""
+                UPDATE TOKENS_USUARIOS 
+                SET usado = TRUE 
+                WHERE id = %s
+            """, (token_id,))
+            
+            conn.commit()
+            
+            return jsonify({
+                'message': 'Correo electrónico verificado exitosamente',
+                'correo': correo,
+                'verificado': True
+            }), 200
+            
+        except Exception as e:
+            conn.rollback()
+            print(f"Error en verificar_correo_electronico: {str(e)}")
+            return jsonify({'error': 'Error verificando correo'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+    
+    except Exception as e:
+        print(f"Error general en verificar_correo_electronico: {str(e)}")
+        return jsonify({'error': 'Error en el servidor'}), 500
+
 
 # ----------
 # Ejecución de la aplicación
