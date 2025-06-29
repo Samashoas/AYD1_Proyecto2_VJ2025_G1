@@ -14,6 +14,8 @@ import Adm from './pages/admin/adm';
 import Haxd from './pages/admin/hash';
 import RecuperarPassword from './pages/inicio/usrRecuperarContra';
 import CambiarPassword from './pages/inicio/usrCambiarContra';
+import RecuperarPasswordEmpresa from './pages/inicio/empRecuperarContra';
+import CambiarPasswordEmpresa from './pages/inicio/empCambiarContra';
 
 function App() {
   const [rol, setRol] = useState('guest');
@@ -47,6 +49,8 @@ function App() {
         <Route path="/admin/hash" element={<Haxd />} />
         <Route path="/usuario/recuperar-password" element={<RecuperarPassword />} />
         <Route path="/usuario/cambiar-password" element={<CambiarPassword />} />
+        <Route path="/empresa/recuperar-password" element={<RecuperarPasswordEmpresa />} />
+        <Route path="/empresa/cambiar-password" element={<CambiarPasswordEmpresa />} />
       </Routes>
     </div>
   );

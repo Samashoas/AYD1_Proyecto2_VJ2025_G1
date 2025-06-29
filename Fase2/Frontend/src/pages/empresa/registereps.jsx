@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Form, Button, Alert, Container, Row, Col, Card, FloatingLabel, Spinner } from 'react-bootstrap';
-import { FaBuilding, FaIdCardAlt, FaMapMarkerAlt, FaPhone, FaBriefcase, FaEnvelope, FaLock } from 'react-icons/fa';
+import { FaBuilding, FaIdCardAlt, FaMapMarkerAlt, FaPhone, FaBriefcase, FaEnvelope, FaLock, FaCamera, FaUpload } from 'react-icons/fa';
 import { empresaAuth, girosNegocio } from '../../services/empresaApi'; 
 
 const RegisterEmpresa = () => {
@@ -15,12 +15,14 @@ const RegisterEmpresa = () => {
     giroNegocioId: '',
     email: '',
     password: '',
-    confirmPassword: ''
+    confirmPassword: '',
+    foto: '' // NUEVO campo
   });
   
   const [errors, setErrors] = useState({});
   const [success, setSuccess] = useState(false);
-  const [isLoading, setIsLoading] = useState(false); 
+  const [isLoading, setIsLoading] = useState(false);
+  const [fotoPreview, setFotoPreview] = useState(null); // NUEVO estado
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -30,11 +32,51 @@ const RegisterEmpresa = () => {
     });
   };
 
+  // NUEVA función para convertir archivo a base64
+  const convertToBase64 = (file) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => {
+        const base64 = reader.result.split(',')[1];
+        resolve(base64);
+      };
+      reader.onerror = error => reject(error);
+    });
+  };
+
+  // NUEVA función para manejar subida de foto de instalaciones
+  const handleFotoInstalacionesChange = async (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      // Validar tipo de archivo
+      if (!file.type.startsWith('image/')) {
+        setErrors({...errors, foto: 'Solo se permiten archivos de imagen'});
+        return;
+      }
+      
+      // Validar tamaño (máximo 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        setErrors({...errors, foto: 'La imagen no debe superar los 5MB'});
+        return;
+      }
+
+      try {
+        const base64 = await convertToBase64(file);
+        setFormData({...formData, foto: base64});
+        setFotoPreview(URL.createObjectURL(file));
+        setErrors({...errors, foto: ''});
+      } catch (error) {
+        setErrors({...errors, foto: 'Error al procesar la imagen'});
+      }
+    }
+  };
+
   const validateForm = () => {
     const newErrors = {};
     const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{8,}$/;
 
-   if (!formData.nombreEmpresa.trim()) newErrors.nombreEmpresa = 'Nombre de empresa es requerido';
+    if (!formData.nombreEmpresa.trim()) newErrors.nombreEmpresa = 'Nombre de empresa es requerido';
     if (!formData.nit.trim()) {
       newErrors.nit = 'NIT es requerido';
     } else if (formData.nit.length !== 9 || !/^\d+$/.test(formData.nit)) {
@@ -66,13 +108,17 @@ const RegisterEmpresa = () => {
       newErrors.confirmPassword = 'Las contraseñas no coinciden';
     }
 
+    // NUEVA validación para foto de instalaciones
+    if (!formData.foto) {
+      newErrors.foto = 'Foto de instalaciones es requerida';
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
     if (!validateForm()) return;
 
     setIsLoading(true);
@@ -99,7 +145,7 @@ const RegisterEmpresa = () => {
           <h4 className="fw-bold">¡Registro exitoso!</h4>
           <p className="mb-3">Tu empresa ha sido registrada correctamente</p>
           <Alert variant="info" className="mt-3">
-            <strong>Importante:</strong> Tu empresa debe ser aprobada por un administrador antes de poder acceder al sistema.
+            <strong>Importante:</strong> Revisa tu correo electrónico para verificar tu cuenta empresarial antes de poder acceder al sistema.
           </Alert>
           <div className="d-flex align-items-center justify-content-center">
             <Spinner animation="border" size="sm" className="me-2" />
@@ -168,8 +214,8 @@ const RegisterEmpresa = () => {
                             onChange={handleChange}
                             isInvalid={!!errors.nit}
                             className="border-2"
-                            maxLength={9}
                             disabled={isLoading}
+                            maxLength={9}
                           />
                           <Form.Control.Feedback type="invalid">
                             {errors.nit}
@@ -231,6 +277,47 @@ const RegisterEmpresa = () => {
                         {errors.giroNegocio}
                       </Form.Control.Feedback>
                     </FloatingLabel>
+                  </div>
+
+                  {/* NUEVA Sección de documentos */}
+                  <div className="mb-4">
+                    <h5 className="mb-3 text-warning">
+                      <FaCamera className="me-2" />
+                      Documentos
+                    </h5>
+
+                    <Form.Group className="mb-3">
+                      <Form.Label className="fw-semibold">
+                        <FaBuilding className="me-2" />
+                        Foto de Instalaciones de la Empresa*
+                      </Form.Label>
+                      <div className="d-flex flex-column align-items-center">
+                        {fotoPreview && (
+                          <div className="mb-3">
+                            <img 
+                              src={fotoPreview} 
+                              alt="Preview instalaciones" 
+                              className="border rounded"
+                              style={{ width: '200px', height: '150px', objectFit: 'cover' }}
+                            />
+                          </div>
+                        )}
+                        <Form.Control
+                          type="file"
+                          accept="image/*"
+                          onChange={handleFotoInstalacionesChange}
+                          isInvalid={!!errors.foto}
+                          className="border-2"
+                          disabled={isLoading}
+                        />
+                        <Form.Text className="text-muted small">
+                          Solo imágenes. Máximo 5MB. Esta foto ayudará a verificar la legitimidad de tu empresa.
+                        </Form.Text>
+                        <Form.Control.Feedback type="invalid">
+                          {errors.foto}
+                        </Form.Control.Feedback>
+                      </div>
+                    </Form.Group>
                   </div>
 
                   {/* Sección de credenciales */}
@@ -316,7 +403,7 @@ const RegisterEmpresa = () => {
                         </>
                       ) : (
                         <>
-                          <FaBuilding className="me-2" />
+                          <FaUpload className="me-2" />
                           Registrar Empresa
                         </>
                       )}

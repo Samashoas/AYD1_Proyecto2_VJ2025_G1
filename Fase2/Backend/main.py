@@ -78,6 +78,7 @@ class EMPRESA(db.Model):
     passw = db.Column(db.String(100), nullable=False, unique=True)
     foto = db.Column(db.Text, nullable=False)
     id_GiroNegocio = db.Column(db.Integer, db.ForeignKey('GIRO_NEGOCIO.id'), nullable=False)
+    estado_correo = db.Column(db.Boolean, nullable=False, default=False)
     aceptado = db.Column(db.Boolean, nullable=False, default=False)
     estado = db.Column(db.Boolean, nullable=False, default=True)
 
@@ -170,6 +171,16 @@ class TOKENS_USUARIOS(db.Model):
     __tablename__ = 'TOKENS_USUARIOS'
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     id_info_usuario = db.Column(db.Integer, db.ForeignKey('INFO_USUARIOS.id'), nullable=False)
+    token = db.Column(db.String(255), nullable=False, unique=True)
+    tipo = db.Column(db.Enum('verificacion_email', 'recuperacion_password'), nullable=False)
+    usado = db.Column(db.Boolean, nullable=False, default=False)
+    fecha_creacion = db.Column(db.DateTime, nullable=False, default=func.now())
+    fecha_expiracion = db.Column(db.DateTime, nullable=False)
+
+class TOKENS_EMPRESAS(db.Model):
+    __tablename__ = 'TOKENS_EMPRESAS'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id_empresa = db.Column(db.Integer, db.ForeignKey('EMPRESA.id'), nullable=False)
     token = db.Column(db.String(255), nullable=False, unique=True)
     tipo = db.Column(db.Enum('verificacion_email', 'recuperacion_password'), nullable=False)
     usado = db.Column(db.Boolean, nullable=False, default=False)
@@ -305,18 +316,52 @@ def registrar_empresa():
                 data['telefono']
             ])
             conn.commit()
-            return jsonify({"message": "Empresa registrada correctamente"}), 201
+            # Obtener el ID de la empresa recién creada
+            cursor.execute("SELECT id FROM EMPRESA WHERE correo = %s", (data['correo'],))
+            empresa_id = cursor.fetchone()[0]
+            
+            # Generar token de verificación
+            token_verificacion = generar_token_unico()
+            fecha_expiracion = datetime.utcnow() + timedelta(hours=24)
+            
+            # Guardar token en la base de datos para empresas
+            cursor.execute("""
+                INSERT INTO TOKENS_EMPRESAS (id_empresa, token, tipo, fecha_expiracion)
+                VALUES (%s, %s, 'verificacion_email', %s)
+            """, (empresa_id, token_verificacion, fecha_expiracion))
+            conn.commit()
+            
+            # Enviar correo de verificación
+            correo_enviado, mensaje_correo = enviar_correo_verificacion_empresa(
+                data['correo'], 
+                data['nombre'], 
+                token_verificacion
+            )
+            
+            return jsonify({
+                "message": "Empresa registrada exitosamente. Revisa tu correo para verificar tu cuenta empresarial.",
+                "empresa": {
+                    "nombre": data['nombre'],
+                    "correo": data['correo'],
+                    "nit": data['nit']
+                },
+                "verificacion": {
+                    "correo_enviado": correo_enviado,
+                    "mensaje": "Se ha enviado un código de verificación a tu correo electrónico empresarial"
+                },
+                "nota": "Tu empresa debe ser aprobada por un administrador antes de poder publicar empleos"
+            }), 201
         
         except IntegrityError as e:
             conn.rollback()
             error_msg = str(e.orig)
             
             if 'correo' in error_msg and 'UNIQUE' in error_msg:
-                return jsonify({'error': 'El correo electrónico ya está registrado'}), 400
+                return jsonify({'error': 'El correo electrónico ya está registrado'}), 409
             elif 'nit' in error_msg and 'UNIQUE' in error_msg:
-                return jsonify({'error': 'El NIT ya está registrado'}), 400
+                return jsonify({'error': 'El NIT ya está registrado'}), 409
             elif 'passw' in error_msg and 'UNIQUE' in error_msg:
-                return jsonify({'error': 'La contraseña ya está en uso'}), 400
+                return jsonify({'error': 'La contraseña ya está en uso'}), 409
             elif 'El id del giro de negocio no existe' in error_msg:
                 return jsonify({'error': 'El giro de negocio especificado no existe'}), 400
             else:
@@ -426,7 +471,8 @@ def login_empresa():
                 'correo': empresa.correo,
                 'nombre_empresa': empresa.nombre,
                 'role': 'empresa',
-                'login_time': datetime.utcnow().isoformat()
+                'login_time': datetime.utcnow().isoformat(),
+                'correo_verificado': empresa.estado_correo  # Agregar estado de verificación
             }
         )
         
@@ -439,6 +485,10 @@ def login_empresa():
                 "nombre": empresa.nombre,
                 "correo": empresa.correo,
                 "telefono": empresa.telefono
+            },
+            "verificacion": {
+                "correo_verificado": empresa.estado_correo,
+                "requiere_verificacion": not empresa.estado_correo
             }
         }), 200
         
@@ -2709,6 +2759,350 @@ def verificar_correo_electronico():
         print(f"Error general en verificar_correo_electronico: {str(e)}")
         return jsonify({'error': 'Error en el servidor'}), 500
 
+def enviar_correo_verificacion_empresa(correo_destinatario, nombre_empresa, token):
+    try:
+        msg = Message(
+            subject='Verifica tu correo electrónico - TechTrabajo Empresas',
+            sender=('TechTrabajo', app.config['MAIL_DEFAULT_SENDER']),
+            recipients=[correo_destinatario]
+        )
+        
+        msg.html = f"""
+        <html>
+        <head>
+            <style>
+                body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+                .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+                .header {{ background-color: #ffc107; color: #333; padding: 20px; text-align: center; }}
+                .content {{ padding: 20px; background-color: #f8f9fa; }}
+                .token-box {{ background-color: #fff3cd; padding: 20px; text-align: center; font-size: 24px; font-weight: bold; border-radius: 5px; margin: 20px 0; border: 2px solid #ffc107; }}
+                .footer {{ background-color: #343a40; color: white; padding: 15px; text-align: center; }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h1>🏢 TechTrabajo</h1>
+                    <h2>Verificación de Correo Empresarial</h2>
+                </div>
+                
+                <div class="content">
+                    <p><strong>Estimados representantes de {nombre_empresa},</strong></p>
+                    
+                    <p>¡Bienvenidos a TechTrabajo! Para completar el registro de su empresa y comenzar a publicar ofertas de trabajo, necesitan verificar su correo electrónico.</p>
+                    
+                    <p>Su código de verificación empresarial es:</p>
+                    
+                    <div class="token-box">
+                        {token}
+                    </div>
+                    
+                    <p><strong>Instrucciones:</strong></p>
+                    <ul>
+                        <li>Inicien sesión en TechTrabajo con su cuenta empresarial</li>
+                        <li>Ingresen este código cuando se les solicite</li>
+                        <li>Este código expira en 24 horas</li>
+                        <li>Una vez verificado, podrán publicar ofertas de trabajo</li>
+                    </ul>
+                    
+                    <p><strong>Importante:</strong> Su empresa debe ser aprobada por un administrador antes de poder publicar empleos.</p>
+                    
+                    <p>Si no solicitaron esta verificación, pueden ignorar este correo.</p>
+                </div>
+                
+                <div class="footer">
+                    <p><strong>TechTrabajo</strong> - Plataforma empresarial de empleos</p>
+                    <p><small>Este es un correo automático, no responder</small></p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+        
+        mail.send(msg)
+        return True, "Correo de verificación empresarial enviado exitosamente"
+        
+    except Exception as e:
+        return False, f"Error enviando correo: {str(e)}"
+
+def enviar_correo_recuperacion_password_empresa(correo_destinatario, nombre_empresa, token):
+    try:
+        msg = Message(
+            subject='Recuperación de Contraseña - TechTrabajo Empresas',
+            sender=('TechTrabajo', app.config['MAIL_DEFAULT_SENDER']),
+            recipients=[correo_destinatario]
+        )
+        
+        msg.html = f"""
+        <html>
+        <head>
+            <style>
+                body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+                .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+                .header {{ background-color: #dc3545; color: white; padding: 20px; text-align: center; }}
+                .content {{ padding: 20px; background-color: #f8f9fa; }}
+                .token-box {{ background-color: #fff3cd; padding: 20px; text-align: center; font-size: 24px; font-weight: bold; border-radius: 5px; margin: 20px 0; border: 2px solid #ffc107; }}
+                .footer {{ background-color: #343a40; color: white; padding: 15px; text-align: center; }}
+                .warning {{ background-color: #f8d7da; padding: 10px; border-left: 4px solid #dc3545; margin: 15px 0; }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h1>🏢 TechTrabajo</h1>
+                    <h2>Recuperación de Contraseña Empresarial</h2>
+                </div>
+                
+                <div class="content">
+                    <p><strong>Estimados representantes de {nombre_empresa},</strong></p>
+                    
+                    <p>Hemos recibido una solicitud para restablecer la contraseña de su cuenta empresarial.</p>
+                    
+                    <p>Su código de recuperación empresarial es:</p>
+                    
+                    <div class="token-box">
+                        {token}
+                    </div>
+                    
+                    <p><strong>Instrucciones:</strong></p>
+                    <ul>
+                        <li>Vayan a la página de "Recuperar Contraseña" para empresas en TechTrabajo</li>
+                        <li>Ingresen este código junto con su nueva contraseña</li>
+                        <li>Este código expira en 1 hora por seguridad</li>
+                        <li>Una vez cambiada, podrán acceder normalmente a su panel empresarial</li>
+                    </ul>
+                    
+                    <div class="warning">
+                        <strong>⚠️ Importante:</strong> Si no solicitaron este cambio, ignoren este correo y su contraseña permanecerá sin cambios. Por seguridad, contacten con soporte si sospechan actividad no autorizada.
+                    </div>
+                </div>
+                
+                <div class="footer">
+                    <p><strong>TechTrabajo</strong> - Plataforma empresarial de empleos</p>
+                    <p><small>Este es un correo automático, no responder</small></p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+        
+        mail.send(msg)
+        return True, "Correo de recuperación empresarial enviado exitosamente"
+        
+    except Exception as e:
+        return False, f"Error enviando correo: {str(e)}"
+    
+@app.route('/api/auth/empresa/solicitar-recuperacion-password', methods=['POST'])
+def solicitar_recuperacion_password_empresa():
+    try:
+        data = request.get_json()
+        if not data or 'correo' not in data:
+            return jsonify({'error': 'El correo electrónico es requerido'}), 400
+        correo = data['correo'].strip().lower()
+        
+        # Buscar empresa por correo
+        empresa = EMPRESA.query.filter_by(correo=correo).first()
+        if not empresa:
+            return jsonify({'message': 'Si el correo existe en nuestro sistema, recibirás un código de recuperación'}), 200
+        
+        if not empresa.estado:
+            return jsonify({'message': 'Si el correo existe en nuestro sistema, recibirás un código de recuperación'}), 200
+
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Invalidar tokens de recuperación anteriores
+            cursor.execute("UPDATE TOKENS_EMPRESAS SET usado = TRUE WHERE id_empresa = %s AND tipo = 'recuperacion_password' AND usado = FALSE", (empresa.id,))
+            
+            # Generar nuevo token
+            token_recuperacion = generar_token_unico()
+            fecha_expiracion = datetime.utcnow() + timedelta(hours=1)  # 1 hora de validez
+            
+            # Guardar nuevo token
+            cursor.execute("INSERT INTO TOKENS_EMPRESAS (id_empresa, token, tipo, fecha_expiracion) VALUES (%s, %s, 'recuperacion_password', %s)", (empresa.id, token_recuperacion, fecha_expiracion))
+            conn.commit()
+            
+            # Enviar correo
+            correo_enviado, mensaje_correo = enviar_correo_recuperacion_password_empresa(
+                correo, 
+                empresa.nombre, 
+                token_recuperacion
+            )
+            
+            return jsonify({
+                'detalles': {
+                    'correo_enviado': correo_enviado,
+                    'expiracion': '1 hora'
+                }
+            }), 200
+            
+        except Exception as e:
+            conn.rollback()
+            print(f"Error en solicitar_recuperacion_password_empresa: {str(e)}")
+            return jsonify({'error': 'Error procesando solicitud'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+    
+    except Exception as e:
+        print(f"Error general en solicitar_recuperacion_password_empresa: {str(e)}")
+        return jsonify({'error': 'Error en el servidor'}), 500
+
+@app.route('/api/auth/empresa/cambiar-password-con-token', methods=['POST'])
+def cambiar_password_con_token_empresa():
+    try:
+        data = request.get_json()
+        required_fields = ['correo', 'token', 'nueva_password', 'confirmar_password']
+        
+        if not data or not all(key in data for key in required_fields):
+            return jsonify({'error': 'Todos los campos son requeridos'}), 400
+        
+        correo = data['correo'].strip().lower()
+        token = data['token'].strip()
+        nueva_password = data['nueva_password']
+        confirmar_password = data['confirmar_password']
+        
+        # Validar que las contraseñas coincidan
+        if nueva_password != confirmar_password:
+            return jsonify({'error': 'Las contraseñas no coinciden'}), 400
+        
+        # Validar longitud mínima de contraseña
+        if len(nueva_password) < 8:
+            return jsonify({'error': 'La contraseña debe tener al menos 8 caracteres'}), 400
+
+        # Buscar empresa
+        empresa = EMPRESA.query.filter_by(correo=correo).first()
+        if not empresa:
+            return jsonify({'error': 'Correo electrónico no encontrado'}), 404
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar token
+            cursor.execute("""
+                SELECT id, fecha_expiracion 
+                FROM TOKENS_EMPRESAS 
+                WHERE id_empresa = %s 
+                  AND token = %s 
+                  AND tipo = 'recuperacion_password' 
+                  AND usado = FALSE
+                ORDER BY fecha_creacion DESC 
+                LIMIT 1
+            """, (empresa.id, token))
+            
+            token_data = cursor.fetchone()
+            if not token_data:
+                return jsonify({'error': 'Token inválido o ya utilizado'}), 400
+            
+            token_id, fecha_expiracion = token_data
+            
+            # Verificar expiración
+            if datetime.utcnow() > fecha_expiracion:
+                return jsonify({'error': 'El token ha expirado. Solicita uno nuevo.'}), 400
+            
+            # Encriptar nueva contraseña
+            nueva_password_hash = bcrypt.generate_password_hash(nueva_password).decode('utf-8')
+            
+            # Actualizar contraseña
+            cursor.execute("UPDATE EMPRESA SET passw = %s WHERE id = %s", (nueva_password_hash, empresa.id))
+            
+            # Marcar token como usado
+            cursor.execute("UPDATE TOKENS_EMPRESAS SET usado = TRUE WHERE id = %s", (token_id,))
+            conn.commit()
+            
+            return jsonify({
+                'message': 'Contraseña empresarial actualizada exitosamente',
+                'correo': correo
+            }), 200
+            
+        except Exception as e:
+            conn.rollback()
+            print(f"Error en cambiar_password_con_token_empresa: {str(e)}")
+            return jsonify({'error': 'Error actualizando contraseña'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+    
+    except Exception as e:
+        print(f"Error general en cambiar_password_con_token_empresa: {str(e)}")
+        return jsonify({'error': 'Error en el servidor'}), 500
+
+@app.route('/api/auth/empresa/verificar-correo', methods=['POST'])
+def verificar_correo_electronico_empresa():
+    try:
+        data = request.get_json()
+        if not data or not all(key in data for key in ['correo', 'token']):
+            return jsonify({'error': 'Correo y token son requeridos'}), 400
+        
+        correo = data['correo'].strip().lower()
+        token = data['token'].strip()
+        
+        # Buscar empresa
+        empresa = EMPRESA.query.filter_by(correo=correo).first()
+        if not empresa:
+            return jsonify({'error': 'Empresa no encontrada'}), 404
+        
+        # Verificar si ya está verificado
+        if empresa.estado_correo:
+            return jsonify({'message': 'El correo empresarial ya está verificado'}), 200
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar token
+            cursor.execute("""
+                SELECT id, fecha_expiracion 
+                FROM TOKENS_EMPRESAS 
+                WHERE id_empresa = %s 
+                  AND token = %s 
+                  AND tipo = 'verificacion_email' 
+                  AND usado = FALSE
+                ORDER BY fecha_creacion DESC 
+                LIMIT 1
+            """, (empresa.id, token))
+            
+            token_data = cursor.fetchone()
+            if not token_data:
+                return jsonify({'error': 'Token inválido o ya utilizado'}), 400
+            
+            token_id, fecha_expiracion = token_data
+            
+            # Verificar expiración
+            if datetime.utcnow() > fecha_expiracion:
+                return jsonify({'error': 'El token ha expirado. Contacta soporte para obtener uno nuevo.'}), 400
+            
+            # Actualizar estado del correo
+            cursor.execute("UPDATE EMPRESA SET estado_correo = TRUE WHERE id = %s", (empresa.id,))
+            
+            # Marcar token como usado
+            cursor.execute("UPDATE TOKENS_EMPRESAS SET usado = TRUE WHERE id = %s", (token_id,))
+            
+            conn.commit()
+            
+            return jsonify({
+                'message': 'Correo electrónico empresarial verificado exitosamente',
+                'correo': correo,
+                'verificado': True,
+                'empresa': empresa.nombre
+            }), 200
+            
+        except Exception as e:
+            conn.rollback()
+            print(f"Error en verificar_correo_electronico_empresa: {str(e)}")
+            return jsonify({'error': 'Error verificando correo'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+    
+    except Exception as e:
+        print(f"Error general en verificar_correo_electronico_empresa: {str(e)}")
+        return jsonify({'error': 'Error en el servidor'}), 500
 
 # ----------
 # Ejecución de la aplicación
