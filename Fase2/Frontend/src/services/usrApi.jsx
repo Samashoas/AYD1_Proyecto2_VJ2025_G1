@@ -168,9 +168,47 @@ export const aplicacionesUsuarioApi = {
   }
 };
 
+export const authUsuarioApi = {
+  // Solicitar token de recuperación de contraseña
+  solicitarRecuperacionPassword: async (correo) => {
+    const response = await fetch(`${API_BASE_URL}/auth/solicitar-recuperacion-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ correo })
+    });
+    return handleResponse(response);
+  },
+
+  // Cambiar contraseña con token
+  cambiarPasswordConToken: async (datosRecuperacion) => {
+    const response = await fetch(`${API_BASE_URL}/auth/cambiar-password-con-token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(datosRecuperacion)
+    });
+    return handleResponse(response);
+  },
+
+  // Verificar correo electrónico
+  verificarCorreo: async (correo, token) => {
+    const response = await fetch(`${API_BASE_URL}/auth/verificar-correo`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ correo, token })
+    });
+    return handleResponse(response);
+  }
+};
 
 export const usuarioApi = {
   ...usuarioAuth,
   ...empleosUsuarioApi,
-  ...aplicacionesUsuarioApi
+  ...aplicacionesUsuarioApi,
+  ...authUsuarioApi
 };

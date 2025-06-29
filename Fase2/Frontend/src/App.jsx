@@ -12,6 +12,8 @@ import Eps from './pages/empresa/eps';
 import PublicarPuesto from './pages/empresa/PublicarPuesto'; // VERIFICAR IMPORTACIÓN
 import Adm from './pages/admin/adm'; 
 import Haxd from './pages/admin/hash';
+import RecuperarPassword from './pages/inicio/usrRecuperarContra';
+import CambiarPassword from './pages/inicio/usrCambiarContra';
 
 function App() {
   const [rol, setRol] = useState('guest');
@@ -43,6 +45,8 @@ function App() {
         <Route path="/empresa/publicar-puesto" element={<PublicarPuesto />} /> {/* CORREGIR RUTA */}
         <Route path="/admin/adm" element={<Adm />} />
         <Route path="/admin/hash" element={<Haxd />} />
+        <Route path="/usuario/recuperar-password" element={<RecuperarPassword />} />
+        <Route path="/usuario/cambiar-password" element={<CambiarPassword />} />
       </Routes>
     </div>
   );
