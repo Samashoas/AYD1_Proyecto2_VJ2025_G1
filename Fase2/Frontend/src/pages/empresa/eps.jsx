@@ -217,7 +217,7 @@ const EmpresaDashboard = () => {
           <div className="d-flex gap-2"> {/* Contenedor para los botones */}
             <Button 
               variant="outline-primary" 
-              onClick={() => navigate('/empresa/perfilemp')}
+              onClick={() => navigate('/empresa/perfile')}
             >
               Editar Perfil
             </Button>
