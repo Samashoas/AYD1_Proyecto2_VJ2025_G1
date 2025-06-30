@@ -113,6 +113,8 @@ class EMPLEO(db.Model):
     id_ModalidadTrabajo = db.Column(db.Integer, db.ForeignKey('MODALIDAD_TRABAJO.id'), nullable=False)
     id_Empresa = db.Column(db.Integer, db.ForeignKey('EMPRESA.id'), nullable=False)
     id_AreaTrabajo = db.Column(db.Integer, db.ForeignKey('AREA_TRABAJO.id'), nullable=False)
+    urgente = db.Column(db.Boolean, nullable=False, default=False)
+    modificado = db.Column(db.Boolean, nullable=False, default=False)
 
 class REQUERIMIENTOS(db.Model):
     __tablename__ = 'REQUERIMIENTOS'
@@ -142,6 +144,8 @@ class CALIFICACION_EMPRESA(db.Model):
     calificacion = db.Column(db.Integer, nullable=False)
     descripccion = db.Column(db.Text, nullable=False)
     id_empresa = db.Column(db.Integer, db.ForeignKey('EMPRESA.id'), nullable=False)
+    id_aplicacion = db.Column(db.Integer, db.ForeignKey('APLICACION_EMPLEO.id'), nullable=False)
+    id_usuario = db.Column(db.Integer, db.ForeignKey('USUARIOS.id'), nullable=False)
 
 class CATEGORIAS_REPORTES_EMPRESAS(db.Model):
     __tablename__ = 'CATEGORIAS_REPORTES_EMPRESAS'
@@ -154,6 +158,8 @@ class REPORTAR_EMPRESA(db.Model):
     descripccion = db.Column(db.Text, nullable=True)
     id_Empresa = db.Column(db.Integer, db.ForeignKey('EMPRESA.id'), nullable=False)
     id_CatergoriaReporteE = db.Column(db.Integer, db.ForeignKey('CATEGORIAS_REPORTES_EMPRESAS.id'), nullable=False)
+    id_aplicacion = db.Column(db.Integer, db.ForeignKey('APLICACION_EMPLEO.id'), nullable=False)
+    id_usuario = db.Column(db.Integer, db.ForeignKey('USUARIOS.id'), nullable=False)
 
 class CATEGORIA_REPORTE_USUARIOS(db.Model):
     __tablename__ = 'CATEGORIA_REPORTE_USUARIOS'
@@ -1259,7 +1265,6 @@ def obtener_catalogos(empresa_data):
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
-# Publicar un puesto de trabajo
 @app.route('/api/empresa/empleo/publicar', methods=['POST'])
 @empresa_required
 def publicar_empleo(empresa_data):
@@ -1267,47 +1272,65 @@ def publicar_empleo(empresa_data):
         data = request.get_json()
         required_fields = ['nombre_puesto', 'sueldo', 'descripcion', 'id_tipo_contrato', 'id_jornada_laboral', 'id_modalidad_trabajo', 'id_area_trabajo', 'requerimientos']
         if not data or not all(key in data for key in required_fields):
-            return jsonify({"error": "Todos los campos son requeridos"}), 400
-            
+            return jsonify({'error': 'Todos los campos requeridos deben estar presentes'}), 400
+        
         if not isinstance(data['sueldo'], (int, float)) or data['sueldo'] <= 0:
-            return jsonify({"error": "El sueldo debe ser un número positivo"}), 400
-            
+            return jsonify({'error': 'El sueldo debe ser un número positivo'}), 400
+        
         if not isinstance(data['requerimientos'], list) or len(data['requerimientos']) == 0:
-            return jsonify({"error": "Debe especificar al menos un requerimiento"}), 400
+            return jsonify({'error': 'Debe proporcionar al menos un requerimiento'}), 400
+        
+        urgente = data.get('urgente', False)
+        if not isinstance(urgente, bool):
+            return jsonify({'error': 'El campo urgente debe ser verdadero o falso'}), 400
         
         empresa_id = empresa_data['empresa_id']
         requerimientos_str = ','.join(map(str, data['requerimientos']))
+        
         conn = db.engine.raw_connection()
         cursor = conn.cursor()
+        
         try:
-            cursor.callproc('sp_register_new_job', [
+            cursor.execute("""
+                INSERT INTO EMPLEO (
+                    nombre_puesto, sueldo, descripccion,
+                    id_TipoContrato, id_JornadaLaboral, id_ModalidadTrabajo,
+                    id_Empresa, id_AreaTrabajo, urgente
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (
                 data['nombre_puesto'],
-                float(data['sueldo']),
+                data['sueldo'],
                 data['descripcion'],
-                int(data['id_tipo_contrato']),
-                int(data['id_jornada_laboral']),
-                int(data['id_modalidad_trabajo']),
+                data['id_tipo_contrato'],
+                data['id_jornada_laboral'],
+                data['id_modalidad_trabajo'],
                 empresa_id,
-                int(data['id_area_trabajo']),
-                requerimientos_str
-            ])
+                data['id_area_trabajo'],
+                urgente
+            ))
+            
+            empleo_id = cursor.lastrowid
+            
+            # Insertar requerimientos
+            for req_id in data['requerimientos']:
+                cursor.execute("""
+                    INSERT INTO EMPLEO_REQUERIMINETO (id_empleo, id_requerimiento)
+                    VALUES (%s, %s)
+                """, (empleo_id, req_id))
+            
             conn.commit()
             
             return jsonify({
-                "message": "Puesto de trabajo publicado exitosamente",
-                "puesto": {
-                    "nombre": data['nombre_puesto'],
-                    "sueldo": data['sueldo'],
-                    "empresa_id": empresa_id
-                }
+                'message': 'Empleo publicado exitosamente',
+                'empleo_id': empleo_id,
+                'urgente': urgente,
+                'nombre_puesto': data['nombre_puesto']
             }), 201
             
         except Exception as e:
             conn.rollback()
-            error_msg = str(e)
-            if "no existe" in error_msg.lower():
-                return jsonify({"error": f"Datos inválidos: {error_msg}"}), 400
-            return jsonify({"error": f"Error al publicar empleo: {error_msg}"}), 500
+            return jsonify({'error': f'Error al publicar empleo: {str(e)}'}), 500
             
         finally:
             cursor.close()
@@ -1434,27 +1457,33 @@ def obtener_empleos_disponibles(usuario_data):
         cursor = conn.cursor()
         
         try:
-            # Query actualizado para incluir área y ubicación
+            # Query actualizada con ORDER BY para priorizar empleos urgentes
             query = """
                 SELECT 
                     e.id,
                     e.nombre_puesto,
-                    emp.nombre as nombre_empresa,
-                    emp.direccion as ubicacion,
                     e.sueldo,
-                    at.area_trabajo,
                     e.descripccion,
-                    tc.contrato as tipo_contrato,
-                    jl.jornada as jornada_laboral,
-                    mt.modalidad as modalidad_trabajo
+                    e.urgente,
+                    tc.contrato,
+                    jl.jornada,
+                    mt.modalidad,
+                    emp.nombre as empresa,
+                    emp.direccion,
+                    at.area_trabajo,
+                    e.fecha_publicacion,
+                    GROUP_CONCAT(r.requerimiento SEPARATOR ', ') AS requerimientos
                 FROM EMPLEO e
-                JOIN EMPRESA emp ON e.id_Empresa = emp.id
-                JOIN AREA_TRABAJO at ON e.id_AreaTrabajo = at.id
                 JOIN TIPO_CONTRATO tc ON e.id_TipoContrato = tc.id
                 JOIN JORNADA_LABORAL jl ON e.id_JornadaLaboral = jl.id
                 JOIN MODALIDAD_TRABAJO mt ON e.id_ModalidadTrabajo = mt.id
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                JOIN AREA_TRABAJO at ON e.id_AreaTrabajo = at.id
+                LEFT JOIN EMPLEO_REQUERIMINETO er ON e.id = er.id_empleo
+                LEFT JOIN REQUERIMIENTOS r ON er.id_requerimiento = r.id
                 WHERE emp.estado = TRUE AND emp.aceptado = TRUE
-                ORDER BY e.id DESC
+                GROUP BY e.id
+                ORDER BY e.urgente DESC, e.fecha_publicacion DESC
             """
             
             cursor.execute(query)
@@ -1465,19 +1494,22 @@ def obtener_empleos_disponibles(usuario_data):
                 empleos_list.append({
                     "id": empleo[0],
                     "nombre_puesto": empleo[1],
-                    "empresa": empleo[2],
-                    "ubicacion": empleo[3],
-                    "sueldo": float(empleo[4]),
-                    "area_trabajo": empleo[5],
-                    "descripcion": empleo[6],
-                    "tipo_contrato": empleo[7],
-                    "jornada_laboral": empleo[8],
-                    "modalidad_trabajo": empleo[9]
+                    "sueldo": float(empleo[2]),
+                    "descripcion": empleo[3],
+                    "urgente": bool(empleo[4]),
+                    "tipo_contrato": empleo[5],
+                    "jornada_laboral": empleo[6],
+                    "modalidad_trabajo": empleo[7],
+                    "empresa": empleo[8],
+                    "direccion": empleo[9],
+                    "area_trabajo": empleo[10],
+                    "fecha_publicacion": empleo[11].isoformat() if empleo[11] else None,
+                    "requerimientos": empleo[12] if empleo[12] else ""
                 })
             
             return jsonify({
-                "message": "Ofertas de trabajo obtenidas exitosamente",
-                "total_empleos": len(empleos_list),
+                "message": "Empleos disponibles obtenidos exitosamente",
+                "total": len(empleos_list),
                 "empleos": empleos_list
             }), 200
             
@@ -4079,8 +4111,6 @@ def obtener_perfil_usuario(usuario_data):
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
-# Agregar después del endpoint anterior
-
 @app.route('/api/usuario/perfil', methods=['PUT'])
 @usuario_required
 def actualizar_perfil_usuario(usuario_data):
@@ -4153,12 +4183,7 @@ def actualizar_perfil_usuario(usuario_data):
         
         try:
             # Verificar que el usuario existe y obtener id_InfoUsuario
-            cursor.execute("""
-                SELECT u.id, u.id_InfoUsuario 
-                FROM USUARIOS u 
-                WHERE u.id = %s AND u.estado = TRUE
-            """, (user_id,))
-            
+            cursor.execute("SELECT u.id, u.id_InfoUsuario FROM USUARIOS u WHERE u.id = %s AND u.estado = TRUE", (user_id,))
             usuario_data_db = cursor.fetchone()
             if not usuario_data_db:
                 return jsonify({'error': 'Usuario no encontrado'}), 404
@@ -4183,20 +4208,12 @@ def actualizar_perfil_usuario(usuario_data):
             
             conn.commit()
             
-            # Obtener los datos actualizados
             cursor.execute("""
                 SELECT 
-                    u.id,
-                    u.nombre,
-                    u.apellido,
-                    u.cui,
-                    u.genero,
-                    u.direccion,
-                    u.fecha_nacimiento,
-                    iu.telefono,
-                    iu.correo,
-                    iu.estado_correo,
-                    u.estado
+                    u.id, u.nombre, u.apellido, u.cui, u.genero, u.direccion, 
+                    u.fecha_nacimiento, iu.telefono, iu.correo, iu.estado_correo, u.estado,
+                    CASE WHEN iu.foto IS NOT NULL AND iu.foto != '' THEN TRUE ELSE FALSE END as tiene_foto,
+                    CASE WHEN iu.dpi IS NOT NULL AND iu.dpi != '' THEN TRUE ELSE FALSE END as tiene_dpi
                 FROM USUARIOS u
                 JOIN INFO_USUARIOS iu ON u.id_InfoUsuario = iu.id
                 WHERE u.id = %s
@@ -4216,7 +4233,9 @@ def actualizar_perfil_usuario(usuario_data):
                 'telefono': usuario_actualizado[7],
                 'correo': usuario_actualizado[8],
                 'correo_verificado': usuario_actualizado[9],
-                'estado': usuario_actualizado[10]
+                'estado': usuario_actualizado[10],
+                'tiene_foto': usuario_actualizado[11],
+                'tiene_dpi': usuario_actualizado[12]
             }
             
             return jsonify({
@@ -4225,6 +4244,10 @@ def actualizar_perfil_usuario(usuario_data):
                 'campos_modificados': {
                     'tabla_usuarios': list(campos_usuario_actualizar.keys()),
                     'tabla_info_usuarios': list(campos_info_actualizar.keys())
+                },
+                'archivos_actualizados': {
+                    'foto_actualizada': 'foto' in campos_info_actualizar,
+                    'dpi_actualizado': 'dpi' in campos_info_actualizar
                 }
             }), 200
             
@@ -4236,6 +4259,945 @@ def actualizar_perfil_usuario(usuario_data):
             else:
                 return jsonify({'error': 'Error de integridad de datos'}), 400
                 
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+    
+@app.route('/api/usuario/calificar-empresa', methods=['POST'])
+@usuario_required
+def calificar_empresa(usuario_data):
+    try:
+        user_id = usuario_data['user_id']
+        data = request.get_json()
+        
+        required_fields = ['aplicacion_id', 'calificacion', 'descripcion']
+        if not data or not all(key in data for key in required_fields):
+            return jsonify({'error': 'Todos los campos son requeridos'}), 400
+        
+        aplicacion_id = data['aplicacion_id']
+        calificacion = data['calificacion']
+        descripcion = data['descripcion'].strip()
+        
+        # Validar calificación
+        if not isinstance(calificacion, int) or calificacion < 0 or calificacion > 5:
+            return jsonify({'error': 'La calificación debe ser un entero entre 0 y 5'}), 400
+        
+        # Validar descripción
+        if not descripcion or len(descripcion) < 10:
+            return jsonify({'error': 'La descripción debe tener al menos 10 caracteres'}), 400
+        
+        if len(descripcion) > 500:
+            return jsonify({'error': 'La descripción no puede exceder 500 caracteres'}), 400
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que la aplicación existe, pertenece al usuario y está en estado válido
+            cursor.execute("""
+                SELECT ae.id, ae.EstadoAplicacion, e.id_Empresa, e.nombre_puesto, emp.nombre as nombre_empresa
+                FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                WHERE ae.id = %s AND ae.id_aplicante = %s
+            """, (aplicacion_id, user_id))
+            
+            aplicacion_info = cursor.fetchone()
+            if not aplicacion_info:
+                return jsonify({'error': 'Aplicación no encontrada'}), 404
+            
+            _, estado_aplicacion, empresa_id, nombre_puesto, nombre_empresa = aplicacion_info
+            
+            # Verificar que el estado permite calificar
+            if estado_aplicacion not in ['finalista', 'Finalizado']:
+                return jsonify({
+                    'error': 'Solo puedes calificar empresas cuando tu aplicación esté como "finalista" o "Finalizado"'
+                }), 400
+            
+            # Verificar que no haya calificado ya esta empresa por esta aplicación
+            cursor.execute("""
+                SELECT ce.id 
+                FROM CALIFICACION_EMPRESA ce 
+                WHERE ce.id_empresa = %s 
+                  AND ce.id_aplicacion = %s
+            """, (empresa_id, aplicacion_id))
+            
+            if cursor.fetchone():
+                return jsonify({'error': 'Ya has calificado a esta empresa por esta aplicación'}), 409
+            
+            # Insertar la calificación
+            cursor.execute("""
+                INSERT INTO CALIFICACION_EMPRESA (calificacion, descripccion, id_empresa, id_aplicacion, id_usuario)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (calificacion, descripcion, empresa_id, aplicacion_id, user_id))
+            
+            conn.commit()
+            
+            return jsonify({
+                'message': 'Calificación enviada exitosamente',
+                'calificacion': {
+                    'empresa': nombre_empresa,
+                    'puesto': nombre_puesto,
+                    'calificacion': calificacion,
+                    'descripcion': descripcion
+                }
+            }), 201
+            
+        except Exception as e:
+            conn.rollback()
+            return jsonify({'error': f'Error al procesar calificación: {str(e)}'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+@app.route('/api/usuario/empresa/<int:empresa_id>/calificaciones', methods=['GET'])
+@usuario_required
+def ver_calificaciones_empresa(usuario_data, empresa_id):
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que la empresa existe y está activa
+            cursor.execute("""
+                SELECT nombre, correo, direccion 
+                FROM EMPRESA 
+                WHERE id = %s AND estado = TRUE AND aceptado = TRUE
+            """, (empresa_id,))
+            
+            empresa_info = cursor.fetchone()
+            if not empresa_info:
+                return jsonify({'error': 'Empresa no encontrada o no disponible'}), 404
+            
+            nombre_empresa, correo_empresa, direccion_empresa = empresa_info
+            
+            # Obtener calificaciones con información del usuario y puesto
+            cursor.execute("""
+                SELECT 
+                    ce.calificacion,
+                    ce.descripccion,
+                    CONCAT(u.nombre, ' ', u.apellido) as nombre_usuario,
+                    e.nombre_puesto,
+                    ce.id,
+                    DATE_FORMAT(NOW(), '%Y-%m-%d') as fecha_calificacion
+                FROM CALIFICACION_EMPRESA ce
+                JOIN USUARIOS u ON ce.id_usuario = u.id
+                JOIN APLICACION_EMPLEO ae ON ce.id_aplicacion = ae.id
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                WHERE ce.id_empresa = %s
+                ORDER BY ce.id DESC
+                LIMIT 50
+            """, (empresa_id,))
+            
+            calificaciones_raw = cursor.fetchall()
+            
+            # Calcular estadísticas
+            if calificaciones_raw:
+                calificaciones = [cal[0] for cal in calificaciones_raw]
+                promedio = sum(calificaciones) / len(calificaciones)
+                total_calificaciones = len(calificaciones)
+                
+                # Distribución por estrellas
+                distribucion = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+                for cal in calificaciones:
+                    if cal in distribucion:
+                        distribucion[cal] += 1
+            else:
+                promedio = 0
+                total_calificaciones = 0
+                distribucion = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+            
+            # Formatear calificaciones para respuesta
+            calificaciones_list = []
+            for cal in calificaciones_raw:
+                calificaciones_list.append({
+                    'calificacion': cal[0],
+                    'descripcion': cal[1],
+                    'usuario': cal[2],
+                    'puesto': cal[3],
+                    'id': cal[4],
+                    'fecha': cal[5]
+                })
+            
+            return jsonify({
+                'message': 'Calificaciones obtenidas exitosamente',
+                'empresa': {
+                    'id': empresa_id,
+                    'nombre': nombre_empresa,
+                    'correo': correo_empresa,
+                    'direccion': direccion_empresa
+                },
+                'estadisticas': {
+                    'promedio_calificacion': round(promedio, 2),
+                    'total_calificaciones': total_calificaciones,
+                    'distribucion_estrellas': distribucion
+                },
+                'calificaciones': calificaciones_list
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+@app.route('/api/usuario/reportar-empresa', methods=['POST'])
+@usuario_required
+def reportar_empresa(usuario_data):
+    """Reportar una empresa por mal comportamiento durante el proceso de selección"""
+    try:
+        user_id = usuario_data['user_id']
+        data = request.get_json()
+        
+        required_fields = ['aplicacion_id', 'categoria_reporte_id', 'descripcion']
+        if not data or not all(key in data for key in required_fields):
+            return jsonify({'error': 'Todos los campos son requeridos'}), 400
+        
+        aplicacion_id = data['aplicacion_id']
+        categoria_reporte_id = data['categoria_reporte_id']
+        descripcion = data['descripcion'].strip()
+        
+        # Validar descripción
+        if not descripcion or len(descripcion) < 20:
+            return jsonify({'error': 'La descripción debe tener al menos 20 caracteres'}), 400
+        
+        if len(descripcion) > 1000:
+            return jsonify({'error': 'La descripción no puede exceder 1000 caracteres'}), 400
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que la aplicación existe, pertenece al usuario y está finalizada
+            cursor.execute("""
+                SELECT ae.id, ae.EstadoAplicacion, e.id_Empresa, e.nombre_puesto, emp.nombre as nombre_empresa
+                FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                JOIN EMPRESA emp ON e.id_Empresa = emp.id
+                WHERE ae.id = %s AND ae.id_aplicante = %s
+            """, (aplicacion_id, user_id))
+            
+            aplicacion_info = cursor.fetchone()
+            if not aplicacion_info:
+                return jsonify({'error': 'Aplicación no encontrada'}), 404
+            
+            _, estado_aplicacion, empresa_id, nombre_puesto, nombre_empresa = aplicacion_info
+            
+            # Verificar que el proceso haya finalizado
+            if estado_aplicacion not in ['Finalizado', 'finalista']:
+                return jsonify({
+                    'error': 'Solo puedes reportar empresas cuando tu proceso de selección haya finalizado o seas finalista'
+                }), 400
+            
+            # Verificar que la categoría de reporte existe
+            cursor.execute("""
+                SELECT categoria 
+                FROM CATEGORIAS_REPORTES_EMPRESAS 
+                WHERE id = %s
+            """, (categoria_reporte_id,))
+            
+            categoria_info = cursor.fetchone()
+            if not categoria_info:
+                return jsonify({'error': 'Categoría de reporte no válida'}), 400
+            
+            categoria_nombre = categoria_info[0]
+            
+            # Verificar que no haya reportado ya esta empresa por esta aplicación
+            cursor.execute("""
+                SELECT re.id 
+                FROM REPORTAR_EMPRESA re 
+                WHERE re.id_Empresa = %s 
+                  AND re.id_aplicacion = %s
+                  AND re.id_usuario = %s
+            """, (empresa_id, aplicacion_id, user_id))
+            
+            if cursor.fetchone():
+                return jsonify({'error': 'Ya has reportado a esta empresa por esta aplicación'}), 409
+            
+            # Insertar el reporte
+            cursor.execute("""
+                INSERT INTO REPORTAR_EMPRESA (descripccion, id_Empresa, id_CatergoriaReporteE, id_aplicacion, id_usuario)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (descripcion, empresa_id, categoria_reporte_id, aplicacion_id, user_id))
+            
+            conn.commit()
+            
+            return jsonify({
+                'message': 'Reporte enviado exitosamente',
+                'reporte': {
+                    'empresa': nombre_empresa,
+                    'puesto': nombre_puesto,
+                    'categoria': categoria_nombre,
+                    'descripcion': descripcion
+                },
+                'nota': 'Tu reporte será revisado por el equipo de administración'
+            }), 201
+            
+        except Exception as e:
+            conn.rollback()
+            return jsonify({'error': f'Error al procesar reporte: {str(e)}'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+@app.route('/api/usuario/categorias-reportes-empresas', methods=['GET'])
+@usuario_required
+def obtener_categorias_reportes_empresas(usuario_data):
+    """Obtener todas las categorías disponibles para reportar empresas"""
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("""
+                SELECT id, categoria 
+                FROM CATEGORIAS_REPORTES_EMPRESAS 
+                ORDER BY categoria ASC
+            """)
+            
+            categorias_raw = cursor.fetchall()
+            
+            categorias_list = []
+            for categoria in categorias_raw:
+                categorias_list.append({
+                    'id': categoria[0],
+                    'nombre': categoria[1]
+                })
+            
+            return jsonify({
+                'message': 'Categorías de reportes obtenidas exitosamente',
+                'categorias': categorias_list
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+@app.route('/api/empresa/empleo/<int:empleo_id>/modificar', methods=['PUT'])
+@empresa_required
+def modificar_empleo(empresa_data, empleo_id):
+    """Modificar un empleo (solo permitido una vez)"""
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'error': 'No se proporcionaron datos para actualizar'}), 400
+        
+        empresa_id = empresa_data['empresa_id']
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("SELECT modificado, nombre_puesto FROM EMPLEO WHERE id = %s AND id_Empresa = %s", (empleo_id, empresa_id))
+            empleo_info = cursor.fetchone()
+            if not empleo_info:
+                return jsonify({'error': 'Empleo no encontrado o no pertenece a su empresa'}), 404
+            
+            ya_modificado, nombre_puesto_actual = empleo_info
+            if ya_modificado:
+                return jsonify({'error': 'Este empleo ya ha sido modificado. No se permiten más cambios.'}), 409
+            
+            # Campos que se pueden modificar
+            campos_permitidos = [
+                'nombre_puesto', 'sueldo', 'descripccion', 'id_TipoContrato', 
+                'id_JornadaLaboral', 'id_ModalidadTrabajo', 'id_AreaTrabajo', 'urgente'
+            ]
+            
+            campos_a_actualizar = {}
+            for campo in campos_permitidos:
+                if campo == 'descripcion' and 'descripcion' in data:
+                    campos_a_actualizar['descripccion'] = data['descripcion']
+                elif campo == 'id_tipo_contrato' and 'id_tipo_contrato' in data:
+                    campos_a_actualizar['id_TipoContrato'] = data['id_tipo_contrato']
+                elif campo == 'id_jornada_laboral' and 'id_jornada_laboral' in data:
+                    campos_a_actualizar['id_JornadaLaboral'] = data['id_jornada_laboral']
+                elif campo == 'id_modalidad_trabajo' and 'id_modalidad_trabajo' in data:
+                    campos_a_actualizar['id_ModalidadTrabajo'] = data['id_modalidad_trabajo']
+                elif campo == 'id_area_trabajo' and 'id_area_trabajo' in data:
+                    campos_a_actualizar['id_AreaTrabajo'] = data['id_area_trabajo']
+                elif campo in data:
+                    campos_a_actualizar[campo] = data[campo]
+            
+            if 'sueldo' in campos_a_actualizar:
+                if not isinstance(campos_a_actualizar['sueldo'], (int, float)) or campos_a_actualizar['sueldo'] <= 0:
+                    return jsonify({'error': 'El sueldo debe ser un número positivo'}), 400
+                
+            if 'urgente' in campos_a_actualizar:
+                if not isinstance(campos_a_actualizar['urgente'], bool):
+                    return jsonify({'error': 'El campo urgente debe ser verdadero o falso'}), 400
+            
+            # Actualizar empleo si hay campos a modificar
+            if campos_a_actualizar:
+                campos_a_actualizar['modificado'] = True
+                set_clause = ', '.join([f"{campo} = %s" for campo in campos_a_actualizar.keys()])
+                valores = list(campos_a_actualizar.values()) + [empleo_id]
+                query = f"UPDATE EMPLEO SET {set_clause} WHERE id = %s"
+                cursor.execute(query, valores)
+            
+            # Actualizar requerimientos si se proporcionan
+            if 'requerimientos' in data:
+                if not isinstance(data['requerimientos'], list) or len(data['requerimientos']) == 0:
+                    return jsonify({'error': 'Debe proporcionar al menos un requerimiento'}), 400
+                
+                # Eliminar requerimientos existentes
+                cursor.execute("DELETE FROM EMPLEO_REQUERIMINETO WHERE id_empleo = %s", (empleo_id,))
+                
+                # Insertar nuevos requerimientos
+                for req_id in data['requerimientos']:
+                    cursor.execute("""
+                        INSERT INTO EMPLEO_REQUERIMINETO (id_empleo, id_requerimiento)
+                        VALUES (%s, %s)
+                    """, (empleo_id, req_id))
+            
+            conn.commit()
+            
+            return jsonify({
+                'message': 'Empleo modificado exitosamente',
+                'empleo_id': empleo_id,
+                'nota': 'Este empleo ya no puede ser modificado nuevamente',
+                'campos_modificados': list(campos_a_actualizar.keys())
+            }), 200
+            
+        except Exception as e:
+            conn.rollback()
+            return jsonify({'error': f'Error al modificar empleo: {str(e)}'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+@app.route('/api/empresa/perfil', methods=['GET'])
+@empresa_required
+def obtener_perfil_empresa(empresa_data):
+    try:
+        empresa_id = empresa_data['empresa_id']
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("""
+                SELECT 
+                    e.id,
+                    e.nombre,
+                    e.nit,
+                    e.direccion,
+                    e.telefono,
+                    e.correo,
+                    e.foto,
+                    e.estado_correo,
+                    e.aceptado,
+                    e.estado,
+                    gn.id as giro_id,
+                    gn.tipo_negocio
+                FROM EMPRESA e
+                JOIN GIRO_NEGOCIO gn ON e.id_GiroNegocio = gn.id
+                WHERE e.id = %s
+            """, (empresa_id,))
+            
+            empresa = cursor.fetchone()
+            if not empresa:
+                return jsonify({'error': 'Empresa no encontrada'}), 404
+            
+            # Convertir foto a string si es necesario
+            foto_base64 = empresa[6]
+            if isinstance(foto_base64, bytes):
+                foto_base64 = foto_base64.decode('utf-8')
+            elif foto_base64 is None:
+                foto_base64 = ""
+            
+            # Calcular estadísticas de la empresa
+            cursor.execute("""
+                SELECT COUNT(*) FROM EMPLEO WHERE id_Empresa = %s
+            """, (empresa_id,))
+            total_empleos = cursor.fetchone()[0]
+            
+            cursor.execute("""
+                SELECT COUNT(DISTINCT ae.id)
+                FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                WHERE e.id_Empresa = %s AND ae.EstadoAplicacion != 'cancelado'
+            """, (empresa_id,))
+            total_aplicaciones = cursor.fetchone()[0]
+            
+            cursor.execute("""
+                SELECT COUNT(DISTINCT ae.id)
+                FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                WHERE e.id_Empresa = %s AND ae.EstadoAplicacion = 'finalista'
+            """, (empresa_id,))
+            total_finalistas = cursor.fetchone()[0]
+            
+            perfil_completo = {
+                "datos_empresa": {
+                    "id": empresa[0],
+                    "nombre": empresa[1],
+                    "nit": empresa[2],
+                    "direccion": empresa[3],
+                    "telefono": empresa[4],
+                    "correo": empresa[5],  # Solo lectura
+                    "giro_negocio": {
+                        "id": empresa[10],
+                        "tipo": empresa[11]
+                    }
+                },
+                "documentos": {
+                    "foto_instalaciones_base64": foto_base64
+                },
+                "estado_cuenta": {
+                    "correo_verificado": empresa[7],
+                    "aceptada": empresa[8],
+                    "activa": empresa[9]
+                },
+                "estadisticas": {
+                    "empleos_publicados": total_empleos,
+                    "aplicaciones_recibidas": total_aplicaciones,
+                    "finalistas_seleccionados": total_finalistas
+                }
+            }
+            
+            return jsonify({
+                'message': 'Perfil de empresa obtenido exitosamente',
+                'perfil': perfil_completo
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+@app.route('/api/empresa/perfil', methods=['PUT'])
+@empresa_required
+def actualizar_perfil_empresa(empresa_data):
+    try:
+        empresa_id = empresa_data['empresa_id']
+        data = request.get_json()
+        
+        if not data:
+            return jsonify({'error': 'No se proporcionaron datos para actualizar'}), 400
+        
+        campos_permitidos = ['nombre', 'nit', 'direccion', 'telefono', 'id_GiroNegocio', 'foto']
+        campos_a_actualizar = {}
+        
+        for campo in campos_permitidos:
+            if campo in data:
+                campos_a_actualizar[campo] = data[campo]
+        
+        if not campos_a_actualizar:
+            return jsonify({'error': 'No se proporcionaron campos válidos para actualizar'}), 400
+        
+        if 'nit' in campos_a_actualizar:
+            if len(str(campos_a_actualizar['nit'])) != 9:
+                return jsonify({'error': 'El NIT debe tener exactamente 9 dígitos'}), 400
+        
+        if 'foto' in campos_a_actualizar:
+            try:
+                if campos_a_actualizar['foto']:
+                    base64.b64decode(campos_a_actualizar['foto'])
+            except Exception:
+                return jsonify({'error': 'La foto debe estar en formato base64 válido'}), 400
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("SELECT id FROM EMPRESA WHERE id = %s", (empresa_id,))
+            if not cursor.fetchone():
+                return jsonify({'error': 'Empresa no encontrada'}), 404
+            
+            if 'id_GiroNegocio' in campos_a_actualizar:
+                cursor.execute("SELECT id FROM GIRO_NEGOCIO WHERE id = %s", (campos_a_actualizar['id_GiroNegocio'],))
+                if not cursor.fetchone():
+                    return jsonify({'error': 'El giro de negocio especificado no existe'}), 400
+            
+            # Construir la consulta de actualización
+            set_clause = ', '.join([f"{campo} = %s" for campo in campos_a_actualizar.keys()])
+            valores = list(campos_a_actualizar.values()) + [empresa_id]
+            
+            query = f"UPDATE EMPRESA SET {set_clause} WHERE id = %s"
+            cursor.execute(query, valores)
+            conn.commit()
+            
+            # Obtener los datos actualizados (sin incluir la foto completa por tamaño)
+            cursor.execute("""
+                SELECT e.nombre, e.nit, e.correo, e.direccion, e.telefono, 
+                       gn.tipo_negocio, e.estado_correo, e.aceptado, e.estado,
+                       CASE WHEN e.foto IS NOT NULL AND e.foto != '' THEN TRUE ELSE FALSE END as tiene_foto
+                FROM EMPRESA e
+                JOIN GIRO_NEGOCIO gn ON e.id_GiroNegocio = gn.id
+                WHERE e.id = %s
+            """, (empresa_id,))
+            
+            empresa_actualizada = cursor.fetchone()
+            
+            return jsonify({
+                'message': 'Perfil de empresa actualizado exitosamente',
+                'empresa_actualizada': {
+                    'nombre': empresa_actualizada[0],
+                    'nit': empresa_actualizada[1],
+                    'correo': empresa_actualizada[2],
+                    'direccion': empresa_actualizada[3],
+                    'telefono': empresa_actualizada[4],
+                    'giro_negocio': empresa_actualizada[5],
+                    'correo_verificado': empresa_actualizada[6],
+                    'aceptada': empresa_actualizada[7],
+                    'activa': empresa_actualizada[8],
+                    'tiene_foto': empresa_actualizada[9]
+                },
+                'campos_modificados': list(campos_a_actualizar.keys()),
+                'foto_actualizada': 'foto' in campos_a_actualizar
+            }), 200
+            
+        except IntegrityError as e:
+            conn.rollback()
+            error_msg = str(e.orig)
+            if 'nit' in error_msg and 'UNIQUE' in error_msg:
+                return jsonify({'error': 'El NIT ya está registrado por otra empresa'}), 409
+            else:
+                return jsonify({'error': 'Error de integridad de datos'}), 400
+                
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+@app.route('/api/empresa/empleo/<int:empleo_id>/finalizar-proceso', methods=['PUT'])
+@empresa_required
+def finalizar_proceso_completo(empresa_data, empleo_id):
+    try:
+        empresa_id = empresa_data['empresa_id']
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que el empleo existe y pertenece a la empresa
+            cursor.execute("SELECT nombre_puesto FROM EMPLEO WHERE id = %s AND id_Empresa = %s", (empleo_id, empresa_id))
+            
+            empleo_info = cursor.fetchone()
+            if not empleo_info:
+                return jsonify({'error': 'Empleo no encontrado o no pertenece a su empresa'}), 404
+            
+            nombre_puesto = empleo_info[0]
+            
+            # Obtener información de la empresa para el correo
+            cursor.execute("SELECT nombre, direccion, correo FROM EMPRESA WHERE id = %s", (empresa_id,))
+            empresa_info = cursor.fetchone()
+            nombre_empresa, direccion_empresa, correo_empresa = empresa_info
+            
+            # Obtener todos los aplicantes que están en proceso o finalistas
+            cursor.execute("""
+                SELECT 
+                    ae.id,
+                    CONCAT(u.nombre, ' ', u.apellido) as nombre_completo,
+                    iu.correo,
+                    ae.EstadoAplicacion
+                FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                JOIN USUARIOS u ON ae.id_aplicante = u.id
+                JOIN INFO_USUARIOS iu ON u.id_InfoUsuario = iu.id
+                WHERE e.id = %s 
+                  AND ae.EstadoAplicacion IN ('en proceso', 'finalista')
+                  AND u.estado = TRUE
+            """, (empleo_id,))
+            
+            aplicantes = cursor.fetchall()
+            
+            if not aplicantes:
+                return jsonify({
+                    'message': 'No hay aplicantes activos para finalizar',
+                    'empleo': nombre_puesto
+                }), 200
+            
+            # Actualizar todos los estados a 'Finalizado'
+            cursor.execute("""
+                UPDATE APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO e ON er.id_empleo = e.id
+                SET ae.EstadoAplicacion = 'Finalizado'
+                WHERE e.id = %s 
+                  AND ae.EstadoAplicacion IN ('en proceso', 'finalista')
+            """, (empleo_id,))
+            
+            aplicantes_finalizados = cursor.rowcount
+            conn.commit()
+            
+            # Enviar correos a todos los aplicantes
+            correos_enviados = 0
+            correos_fallidos = []
+            
+            for aplicante in aplicantes:
+                aplicacion_id, nombre_completo, correo_aplicante, estado_anterior = aplicante
+                
+                exito = enviar_correo_proceso_finalizado(
+                    correo_aplicante,
+                    nombre_completo,
+                    nombre_puesto,
+                    nombre_empresa,
+                    estado_anterior
+                )
+                
+                if exito:
+                    correos_enviados += 1
+                else:
+                    correos_fallidos.append(correo_aplicante)
+            
+            return jsonify({
+                'message': 'Proceso de selección finalizado exitosamente',
+                'detalles': {
+                    'empleo': nombre_puesto,
+                    'aplicantes_finalizados': aplicantes_finalizados,
+                    'correos_enviados': correos_enviados,
+                    'correos_fallidos': len(correos_fallidos),
+                    'lista_correos_fallidos': correos_fallidos
+                }
+            }), 200
+            
+        except Exception as e:
+            conn.rollback()
+            return jsonify({'error': f'Error al finalizar proceso: {str(e)}'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+def enviar_correo_proceso_finalizado(correo_destinatario, nombre_destinatario, nombre_puesto, nombre_empresa, estado_anterior):
+    """Enviar correo informando que el proceso de selección ha finalizado"""
+    try:
+        mensaje_estado = "candidato" if estado_anterior == "en proceso" else "finalista"
+        
+        msg = Message(
+            subject=f'Proceso de selección finalizado - {nombre_puesto}',
+            sender=('TechTrabajo', app.config['MAIL_DEFAULT_SENDER']),
+            recipients=[correo_destinatario]
+        )
+        
+        msg.html = f"""
+        <html>
+        <head>
+            <style>
+                body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+                .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+                .header {{ background-color: #dc3545; color: white; padding: 20px; text-align: center; }}
+                .content {{ padding: 20px; background-color: #f8f9fa; }}
+                .footer {{ background-color: #343a40; color: white; padding: 15px; text-align: center; }}
+                .highlight {{ background-color: #fff3cd; padding: 10px; border-left: 4px solid #ffc107; margin: 15px 0; }}
+                .thanks {{ background-color: #d1ecf1; padding: 15px; border-left: 4px solid #bee5eb; margin: 15px 0; }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h1>📋 Proceso de Selección Finalizado</h1>
+                    <h2>{nombre_empresa}</h2>
+                </div>
+                
+                <div class="content">
+                    <p><strong>Estimado/a {nombre_destinatario},</strong></p>
+                    
+                    <p>Queremos informarte que el proceso de selección para el puesto de <strong>{nombre_puesto}</strong> en <strong>{nombre_empresa}</strong> ha finalizado.</p>
+                    
+                    <div class="highlight">
+                        <h3>📋 Detalles del proceso:</h3>
+                        <p><strong>Puesto:</strong> {nombre_puesto}</p>
+                        <p><strong>Empresa:</strong> {nombre_empresa}</p>
+                        <p><strong>Tu estado:</strong> {mensaje_estado.title()}</p>
+                    </div>
+                    
+                    <p>Lamentablemente, en esta ocasión no has sido seleccionado/a para continuar con el proceso. Sin embargo, queremos agradecerte sinceramente por tu interés en formar parte de nuestro equipo.</p>
+                    
+                    <div class="thanks">
+                        <h4>🙏 Agradecimiento</h4>
+                        <p>Valoramos el tiempo que dedicaste a postularte y participar en nuestro proceso de selección. Tu perfil y experiencia fueron considerados cuidadosamente.</p>
+                    </div>
+                    
+                    <p><strong>Te invitamos a:</strong></p>
+                    <ul>
+                        <li>Seguir revisando nuestras nuevas ofertas de trabajo</li>
+                        <li>Postularte a futuras vacantes que se ajusten a tu perfil</li>
+                        <li>Mantener tu CV actualizado en la plataforma</li>
+                    </ul>
+                    
+                    <p>¡Te deseamos mucho éxito en tu búsqueda laboral!</p>
+                </div>
+                
+                <div class="footer">
+                    <p><strong>{nombre_empresa}</strong></p>
+                    <hr style="border-color: #6c757d;">
+                    <p><small>Este correo fue enviado a través de la plataforma TechTrabajo</small></p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+        
+        mail.send(msg)
+        return True
+        
+    except Exception as e:
+        print(f"Error enviando correo de proceso finalizado: {str(e)}")
+        return False
+
+@app.route('/api/empresa/reportar-usuario', methods=['POST'])
+@empresa_required
+def reportar_usuario(empresa_data):
+    """Reportar un usuario por mal comportamiento durante el proceso de selección"""
+    try:
+        empresa_id = empresa_data['empresa_id']
+        data = request.get_json()
+        
+        required_fields = ['aplicacion_id', 'categoria_reporte_id', 'descripcion']
+        if not data or not all(key in data for key in required_fields):
+            return jsonify({'error': 'Todos los campos son requeridos'}), 400
+        
+        aplicacion_id = data['aplicacion_id']
+        categoria_reporte_id = data['categoria_reporte_id']
+        descripcion = data['descripcion'].strip()
+        
+        # Validar descripción
+        if not descripcion or len(descripcion) < 20:
+            return jsonify({'error': 'La descripción debe tener al menos 20 caracteres'}), 400
+        
+        if len(descripcion) > 1000:
+            return jsonify({'error': 'La descripción no puede exceder 1000 caracteres'}), 400
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que la aplicación existe, pertenece a la empresa y está finalizada
+            cursor.execute("""
+                SELECT 
+                    ae.id,
+                    ae.EstadoAplicacion,
+                    ae.id_aplicante,
+                    u.nombre,
+                    u.apellido,
+                    iu.correo,
+                    e.nombre_puesto
+                FROM APLICACION_EMPLEO ae
+                JOIN EMPLEO_REQUERIMINETO er ON ae.id_puesto = er.id
+                JOIN EMPLEO emp ON er.id_empleo = emp.id
+                JOIN USUARIOS u ON ae.id_aplicante = u.id
+                JOIN INFO_USUARIOS iu ON u.id_InfoUsuario = iu.id
+                WHERE ae.id = %s AND emp.id_Empresa = %s
+            """, (aplicacion_id, empresa_id))
+            
+            aplicacion_info = cursor.fetchone()
+            if not aplicacion_info:
+                return jsonify({'error': 'Aplicación no encontrada o no pertenece a su empresa'}), 404
+            
+            _, estado_aplicacion, usuario_id, nombre_usuario, apellido_usuario, correo_usuario, nombre_puesto = aplicacion_info
+            
+            # Verificar que el proceso haya finalizado
+            if estado_aplicacion not in ['Finalizado', 'finalista']:
+                return jsonify({
+                    'error': 'Solo puede reportar usuarios cuando el proceso de selección haya finalizado o sea finalista'
+                }), 400
+            
+            # Verificar que la categoría de reporte existe
+            cursor.execute("SELECT categoria FROM CATEGORIA_REPORTE_USUARIOS WHERE id = %s", (categoria_reporte_id,))
+            categoria_info = cursor.fetchone()
+            if not categoria_info:
+                return jsonify({'error': 'Categoría de reporte no válida'}), 400
+            
+            categoria_nombre = categoria_info[0]
+            
+            # Verificar que no haya reportado ya este usuario por esta aplicación
+            cursor.execute("""
+                SELECT ru.id 
+                FROM REPORTAR_USUARIOS ru 
+                WHERE ru.id_usuario = %s 
+                  AND ru.id_aplicacion = %s
+                  AND ru.id_empresa = %s
+            """, (usuario_id, aplicacion_id, empresa_id))
+            
+            if cursor.fetchone():
+                return jsonify({'error': 'Ya ha reportado a este usuario por esta aplicación'}), 409
+            
+            # Insertar el reporte
+            cursor.execute("""
+                INSERT INTO REPORTAR_USUARIOS (descripccion, id_usuario, id_CatergoriaReporteU, id_aplicacion, id_empresa)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (descripcion, usuario_id, categoria_reporte_id, aplicacion_id, empresa_id))
+            
+            conn.commit()
+            
+            return jsonify({
+                'message': 'Reporte enviado exitosamente',
+                'reporte': {
+                    'usuario': f"{nombre_usuario} {apellido_usuario}",
+                    'correo_usuario': correo_usuario,
+                    'puesto': nombre_puesto,
+                    'categoria': categoria_nombre,
+                    'descripcion': descripcion
+                },
+                'nota': 'Su reporte será revisado por el equipo de administración'
+            }), 201
+            
+        except Exception as e:
+            conn.rollback()
+            return jsonify({'error': f'Error al procesar reporte: {str(e)}'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+@app.route('/api/empresa/categorias-reportes-usuarios', methods=['GET'])
+@empresa_required
+def obtener_categorias_reportes_usuarios(empresa_data):
+    """Obtener todas las categorías disponibles para reportar usuarios"""
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("SELECT id, categoria FROM CATEGORIA_REPORTE_USUARIOS ORDER BY categoria ASC")
+            categorias_raw = cursor.fetchall()
+            
+            categorias_list = []
+            for categoria in categorias_raw:
+                categorias_list.append({
+                    'id': categoria[0],
+                    'nombre': categoria[1]
+                })
+            
+            return jsonify({
+                'message': 'Categorías de reportes obtenidas exitosamente',
+                'categorias': categorias_list
+            }), 200
+            
         finally:
             cursor.close()
             conn.close()
