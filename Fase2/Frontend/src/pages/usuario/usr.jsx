@@ -7,7 +7,7 @@ import {
 import { 
   FaSignOutAlt, FaSearch, FaMapMarkerAlt, FaFilter, FaBuilding, 
   FaMoneyBillWave, FaClock, FaFileUpload, FaCalendarAlt, FaTrash,
-  FaUser, FaExclamationTriangle, FaPrint
+  FaUser, FaExclamationTriangle, FaPrint, FaStar, FaFlag, FaExclamationCircle
 } from 'react-icons/fa';
 import { usuarioApi, empleosUsuarioApi, aplicacionesUsuarioApi } from '../../services/usrApi';
 
@@ -38,6 +38,19 @@ const Usr = () => {
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [aplicacionAEliminar, setAplicacionAEliminar] = useState(null);
 
+  // Estados para calificación y reporte
+  const [showCalificarModal, setShowCalificarModal] = useState(false);
+  const [showReportarModal, setShowReportarModal] = useState(false);
+  const [empresaACalificar, setEmpresaACalificar] = useState(null);
+  const [empresaAReportar, setEmpresaAReportar] = useState(null);
+  const [calificacion, setCalificacion] = useState(0);
+  const [calificacionHover, setCalificacionHover] = useState(0);
+  const [comentarioCalificacion, setComentarioCalificacion] = useState('');
+  const [categoriaReporte, setCategoriaReporte] = useState('');
+  const [descripcionReporte, setDescripcionReporte] = useState('');
+  const [enviandoCalificacion, setEnviandoCalificacion] = useState(false);
+  const [enviandoReporte, setEnviandoReporte] = useState(false);
+
   // Función para cerrar sesión
   const handleLogout = () => {
     localStorage.removeItem('usuario_token');
@@ -54,11 +67,26 @@ const Usr = () => {
     'cancelado': { text: 'Cancelado', variant: 'secondary' }
   };
 
+  // Categorías de reporte
+  const categoriasReporte = {
+    'incumplimiento_contrato': 'Incumplimiento de contrato',
+    'violacion_derechos': 'Violación de derechos laborales',
+    'discriminacion': 'Discriminación (género, edad, etc.)',
+    'acoso_laboral': 'Acoso laboral o mobbing',
+    'condiciones_inseguras': 'Condiciones de trabajo inseguras',
+    'salario_impago': 'Salario no pagado o retrasos',
+    'horas_extras_forzadas': 'Horas extras forzadas sin pago',
+    'falta_prestaciones': 'Falta de prestaciones legales',
+    'despido_injustificado': 'Despido injustificado',
+    'engano_oferta': 'Engaño en la oferta laboral',
+    'ambiente_toxico': 'Ambiente laboral tóxico',
+    'otros': 'Otros motivos'
+  };
+
   // Función para imprimir postulación en PDF
   const handleImprimirPDF = () => {
     if (!trabajoSeleccionado) return;
 
-    // Crear una nueva ventana para imprimir
     const ventanaImpresion = window.open('', '_blank');
     
     const contenidoHTML = `
@@ -223,13 +251,96 @@ const Usr = () => {
     ventanaImpresion.document.write(contenidoHTML);
     ventanaImpresion.document.close();
     
-    // Esperar a que se cargue el contenido y luego imprimir
     ventanaImpresion.onload = () => {
       setTimeout(() => {
         ventanaImpresion.print();
         ventanaImpresion.close();
       }, 500);
     };
+  };
+
+  // Funciones para calificar empresa
+  const handleCalificarEmpresa = (aplicacion) => {
+    setEmpresaACalificar(aplicacion);
+    setCalificacion(0);
+    setCalificacionHover(0);
+    setComentarioCalificacion('');
+    setShowCalificarModal(true);
+  };
+
+  const enviarCalificacion = async () => {
+    if (calificacion === 0) {
+      alert('Por favor selecciona una calificación');
+      return;
+    }
+
+    try {
+      setEnviandoCalificacion(true);
+      await usuarioApi.calificarEmpresa({
+        aplicacion_id: empresaACalificar.id,
+        calificacion: calificacion,
+        comentario: comentarioCalificacion
+      });
+
+      alert('Calificación enviada exitosamente');
+      setShowCalificarModal(false);
+      cargarAplicaciones(); // Recargar aplicaciones
+    } catch (err) {
+      alert('Error al enviar calificación: ' + err.message);
+    } finally {
+      setEnviandoCalificacion(false);
+    }
+  };
+
+  // Funciones para reportar empresa
+  const handleReportarEmpresa = (aplicacion) => {
+    setEmpresaAReportar(aplicacion);
+    setCategoriaReporte('');
+    setDescripcionReporte('');
+    setShowReportarModal(true);
+  };
+
+  const enviarReporte = async () => {
+    if (!categoriaReporte || !descripcionReporte.trim()) {
+      alert('Por favor completa todos los campos del reporte');
+      return;
+    }
+
+    try {
+      setEnviandoReporte(true);
+      await usuarioApi.reportarEmpresa({
+        aplicacion_id: empresaAReportar.id,
+        categoria: categoriaReporte,
+        descripcion: descripcionReporte
+      });
+
+      alert('Reporte enviado exitosamente. Será revisado por nuestro equipo.');
+      setShowReportarModal(false);
+      cargarAplicaciones(); // Recargar aplicaciones
+    } catch (err) {
+      alert('Error al enviar reporte: ' + err.message);
+    } finally {
+      setEnviandoReporte(false);
+    }
+  };
+
+  // Componente de estrellas para calificación
+  const StarRating = ({ rating, setRating, hover, setHover, readonly = false }) => {
+    return (
+      <div className="d-flex">
+        {[1, 2, 3, 4, 5].map((star) => (
+          <FaStar
+            key={star}
+            size={30}
+            className={`cursor-pointer ${star <= (hover || rating) ? 'text-warning' : 'text-muted'}`}
+            onClick={() => !readonly && setRating(star)}
+            onMouseEnter={() => !readonly && setHover(star)}
+            onMouseLeave={() => !readonly && setHover(0)}
+            style={{ cursor: readonly ? 'default' : 'pointer' }}
+          />
+        ))}
+      </div>
+    );
   };
 
   // Filtros combinados y ordenados por urgencia
@@ -239,7 +350,6 @@ const Usr = () => {
                             trabajo.nombre_puesto.toLowerCase().includes(busqueda.toLowerCase()) ||
                             trabajo.empresa.toLowerCase().includes(busqueda.toLowerCase());
       
-      // Mejorada búsqueda por ubicación - busca en la ubicación de la empresa
       const ubicacionEmpresa = trabajo.empresa_ubicacion || trabajo.ubicacion || '';
       const coincideUbicacion = filtroUbicacion === '' || 
                               ubicacionEmpresa.toLowerCase().includes(filtroUbicacion.toLowerCase());
@@ -249,7 +359,6 @@ const Usr = () => {
       return coincideBusqueda && coincideUbicacion && coincideArea;
     })
     .sort((a, b) => {
-      // Ordenar primero los urgentes, luego por fecha (más recientes primero)
       if (a.urgente && !b.urgente) return -1;
       if (!a.urgente && b.urgente) return 1;
       return new Date(b.fecha_publicacion) - new Date(a.fecha_publicacion);
@@ -320,7 +429,6 @@ const Usr = () => {
     try {
       console.log('Verificando aplicación para empleo ID:', trabajo.id);
       
-      // Verificar si ya aplicó a este empleo específico
       const response = await empleosUsuarioApi.verificarAplicacionExistente(trabajo.id);
       console.log('Respuesta verificación:', response);
       
@@ -355,7 +463,6 @@ const Usr = () => {
       return;
     }
 
-    // Verificar nuevamente si ya aplicó a este empleo específico
     try {
       const verificacion = await empleosUsuarioApi.verificarAplicacionExistente(trabajoSeleccionado.id);
       if (verificacion.ya_aplico) {
@@ -379,7 +486,6 @@ const Usr = () => {
       
       setAplicacionExitosa(true);
       
-      // Actualizar el estado del trabajo seleccionado
       setTrabajoSeleccionado(prev => ({
         ...prev,
         ya_aplico: true
@@ -390,7 +496,6 @@ const Usr = () => {
         setAplicacionExitosa(false);
         setArchivoCV(null);
         setTrabajoSeleccionado(null);
-        // Recargar aplicaciones si estamos en ese tab
         if (activeTab === 'aplicaciones') {
           cargarAplicaciones();
         }
@@ -415,7 +520,7 @@ const Usr = () => {
       await usuarioApi.cancelarAplicacion(aplicacionAEliminar.id);
       setShowConfirmDelete(false);
       setAplicacionAEliminar(null);
-      cargarAplicaciones(); // Recargar la lista
+      cargarAplicaciones();
     } catch (err) {
       alert('Error al cancelar aplicación: ' + err.message);
     }
@@ -684,7 +789,7 @@ const Usr = () => {
         <Tab eventKey="aplicaciones" title={`Mis Aplicaciones (${misAplicaciones.length})`}>
           <div className="mb-4">
             <h2>Mis Aplicaciones</h2>
-            <p className="text-muted">Aquí puedes ver el estado de todas tus postulaciones</p>
+            <p className="text-muted">Aquí puedes ver el estado de todas tus postulaciones y calificar/reportar empresas</p>
           </div>
 
           {cargandoAplicaciones ? (
@@ -733,16 +838,40 @@ const Usr = () => {
                         </Badge>
                       </td>
                       <td>
-                        {aplicacion.estado !== 'cancelado' && (
+                        <div className="d-flex gap-1">
+                          {aplicacion.estado !== 'cancelado' && (
+                            <Button
+                              variant="outline-danger"
+                              size="sm"
+                              onClick={() => handleEliminarAplicacion(aplicacion)}
+                            >
+                              <FaTrash className="me-1" />
+                              Cancelar
+                            </Button>
+                          )}
+                          
+                          {/* Botón para calificar empresa */}
                           <Button
-                            variant="outline-danger"
+                            variant="outline-warning"
                             size="sm"
-                            onClick={() => handleEliminarAplicacion(aplicacion)}
+                            onClick={() => handleCalificarEmpresa(aplicacion)}
+                            title="Calificar empresa"
                           >
-                            <FaTrash className="me-1" />
-                            Cancelar
+                            <FaStar className="me-1" />
+                            Calificar
                           </Button>
-                        )}
+
+                          {/* Botón para reportar empresa */}
+                          <Button
+                            variant="outline-secondary"
+                            size="sm"
+                            onClick={() => handleReportarEmpresa(aplicacion)}
+                            title="Reportar empresa"
+                          >
+                            <FaFlag className="me-1" />
+                            Reportar
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -919,6 +1048,160 @@ const Usr = () => {
         </Modal.Body>
       </Modal>
 
+      {/* MODAL: CALIFICAR EMPRESA */}
+      <Modal show={showCalificarModal} onHide={() => setShowCalificarModal(false)}>
+        <Modal.Header closeButton>
+          <Modal.Title>Calificar Empresa</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {empresaACalificar && (
+            <>
+              <h5>Califica tu experiencia con:</h5>
+              <p><strong>{empresaACalificar.empresa}</strong></p>
+              <p className="text-muted">Puesto: {empresaACalificar.puesto}</p>
+              
+              <Form.Group className="mb-3">
+                <Form.Label>Calificación (1-5 estrellas)</Form.Label>
+                <div className="d-flex align-items-center">
+                  <StarRating 
+                    rating={calificacion}
+                    setRating={setCalificacion}
+                    hover={calificacionHover}
+                    setHover={setCalificacionHover}
+                  />
+                  <span className="ms-3 text-muted">
+                    {calificacion > 0 && (
+                      <>
+                        {calificacion}/5 - 
+                        {calificacion === 1 && ' Muy malo'}
+                        {calificacion === 2 && ' Malo'}
+                        {calificacion === 3 && ' Regular'}
+                        {calificacion === 4 && ' Bueno'}
+                        {calificacion === 5 && ' Excelente'}
+                      </>
+                    )}
+                  </span>
+                </div>
+              </Form.Group>
+
+              <Form.Group className="mb-3">
+                <Form.Label>Comentario (opcional)</Form.Label>
+                <Form.Control
+                  as="textarea"
+                  rows={3}
+                  placeholder="Comparte tu experiencia con esta empresa..."
+                  value={comentarioCalificacion}
+                  onChange={(e) => setComentarioCalificacion(e.target.value)}
+                  maxLength={500}
+                />
+                <Form.Text className="text-muted">
+                  {comentarioCalificacion.length}/500 caracteres
+                </Form.Text>
+              </Form.Group>
+            </>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowCalificarModal(false)}>
+            Cancelar
+          </Button>
+          <Button 
+            variant="warning" 
+            onClick={enviarCalificacion}
+            disabled={enviandoCalificacion || calificacion === 0}
+          >
+            {enviandoCalificacion ? (
+              <>
+                <Spinner size="sm" className="me-2" />
+                Enviando...
+              </>
+            ) : (
+              <>
+                <FaStar className="me-2" />
+                Enviar Calificación
+              </>
+            )}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* MODAL: REPORTAR EMPRESA */}
+      <Modal show={showReportarModal} onHide={() => setShowReportarModal(false)}>
+        <Modal.Header closeButton>
+          <Modal.Title className="text-danger">
+            <FaExclamationCircle className="me-2" />
+            Reportar Empresa
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {empresaAReportar && (
+            <>
+              <Alert variant="warning">
+                <small>
+                  Los reportes son revisados por nuestro equipo. Por favor, proporciona información veraz y detallada.
+                </small>
+              </Alert>
+              
+              <h5>Reportar problema con:</h5>
+              <p><strong>{empresaAReportar.empresa}</strong></p>
+              <p className="text-muted">Puesto: {empresaAReportar.puesto}</p>
+              
+              <Form.Group className="mb-3">
+                <Form.Label>Categoría del reporte *</Form.Label>
+                <Form.Select
+                  value={categoriaReporte}
+                  onChange={(e) => setCategoriaReporte(e.target.value)}
+                  required
+                >
+                  <option value="">Selecciona una categoría</option>
+                  {Object.entries(categoriasReporte).map(([key, value]) => (
+                    <option key={key} value={key}>{value}</option>
+                  ))}
+                </Form.Select>
+              </Form.Group>
+
+              <Form.Group className="mb-3">
+                <Form.Label>Descripción del problema *</Form.Label>
+                <Form.Control
+                  as="textarea"
+                  rows={4}
+                  placeholder="Describe detalladamente el problema que experimentaste con esta empresa..."
+                  value={descripcionReporte}
+                  onChange={(e) => setDescripcionReporte(e.target.value)}
+                  maxLength={1000}
+                  required
+                />
+                <Form.Text className="text-muted">
+                  {descripcionReporte.length}/1000 caracteres. Sé específico y objetivo.
+                </Form.Text>
+              </Form.Group>
+            </>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowReportarModal(false)}>
+            Cancelar
+          </Button>
+          <Button 
+            variant="danger" 
+            onClick={enviarReporte}
+            disabled={enviandoReporte || !categoriaReporte || !descripcionReporte.trim()}
+          >
+            {enviandoReporte ? (
+              <>
+                <Spinner size="sm" className="me-2" />
+                Enviando...
+              </>
+            ) : (
+              <>
+                <FaFlag className="me-2" />
+                Enviar Reporte
+              </>
+            )}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
       {/* MODAL: CONFIRMAR ELIMINACIÓN */}
       <Modal show={showConfirmDelete} onHide={() => setShowConfirmDelete(false)}>
         <Modal.Header closeButton>
@@ -970,6 +1253,9 @@ const Usr = () => {
         }
         .card {
           position: relative;
+        }
+        .cursor-pointer {
+          cursor: pointer;
         }
       `}</style>
     </Container>
