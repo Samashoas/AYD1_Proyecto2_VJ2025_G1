@@ -4,6 +4,7 @@ stages:
   - test
   - deploy
 
+
 build:example:
   stage: build
   script:
@@ -13,8 +14,10 @@ build:example:
     - echo "---------------FINAL DE COMPILACIÓN DE CAPA MEDIAX2--------------------"
   tags:
     - CICD_G1
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "Develop"'
+  only:
+    refs:
+      - Develop
+
 
 test:example:
   stage: test
@@ -24,15 +27,20 @@ test:example:
     - echo "---------------FINAL DE TEST--------------------"
   tags:
     - CICD_G1
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "Develop"'
+  only:
+    refs:
+      - Develop
 
+
+# Realiza el deploy de los servicios en kubernetes en el namespace de testk8s en el cluster de GCP
 deploy:deploy_app:
   stage: deploy
   script:
     - echo "---------------INICIO DE DEPLOY--------------------"
     - echo "---------------FINAL DE DEPLOY--------------------"
+  only:
+    refs:
+      - CICD_G1
   tags:
-    - CICD_G1
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "Develop"'
+    - Develop
+  
