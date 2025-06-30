@@ -49,6 +49,21 @@ export const usuarioAuth = {
     });
     return handleResponse(response);
   },
+  obtenerPerfil: async () => {
+    const response = await fetch(`${API_BASE_URL}/usuario/perfil`, {
+      method: 'GET',
+      headers: getAuthHeaders()
+    });
+    return handleResponse(response);
+  },
+   actualizarPerfil: async (datosActualizacion) => {
+    const response = await fetch(`${API_BASE_URL}/usuario/perfil`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(datosActualizacion)
+    });
+    return handleResponse(response);
+  },
 
   login: async (correo, passw) => {
     const response = await fetch(`${API_BASE_URL}/login/usuario`, {
@@ -61,6 +76,7 @@ export const usuarioAuth = {
     return handleResponse(response);
   }
 };
+
 
 // Servicios de empleos para usuarios
 export const empleosUsuarioApi = {
