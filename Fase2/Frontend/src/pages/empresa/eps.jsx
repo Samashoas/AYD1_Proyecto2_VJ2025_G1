@@ -1,9 +1,62 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Container, Row, Col, Card, Button, Table, Badge, Tabs, Tab, Spinner, Alert, Form, InputGroup, Modal } from 'react-bootstrap';
-import { FaSignOutAlt, FaPlus, FaEye, FaDownload, FaSearch, FaFilter, FaStar, FaCheck, FaTimes } from 'react-icons/fa';
+import { FaSignOutAlt, FaPlus, FaEye, FaDownload, FaSearch, FaFilter, FaStar, FaCheck, FaTimes, FaEdit } from 'react-icons/fa';
 import { empleosEmpresaApi, aplicacionesEmpresaApi } from '../../services/empresaApi';
-import CVViewer from './CVViewer'; // Corregir la ruta
+import CVViewer from './CVViewer';
+
+// Catálogos estáticos basados en PublicarPuesto.jsx
+const CATALOGOS_ESTATICOS = {
+  tipos_contrato: [
+    { id: 1, contrato: 'indefinido' },
+    { id: 2, contrato: 'temporal' }
+  ],
+  jornadas_laborales: [
+    { id: 1, jornada: 'tiempo completo' },
+    { id: 2, jornada: 'medio tiempo' }
+  ],
+  modalidades_trabajo: [
+    { id: 1, modalidad: 'presencial' },
+    { id: 2, modalidad: 'remoto' },
+    { id: 3, modalidad: 'hibrido' }
+  ],
+  areas_trabajo: [
+    { id: 1, area_trabajo: 'IT' },
+    { id: 2, area_trabajo: 'FINANZAS' },
+    { id: 3, area_trabajo: 'RECURSOS HUMANOS' },
+    { id: 4, area_trabajo: 'VENTAS' },
+    { id: 5, area_trabajo: 'MARKETING' },
+    { id: 6, area_trabajo: 'OPERACIONES' },
+    { id: 7, area_trabajo: 'LOGÍSTICA' },
+    { id: 8, area_trabajo: 'ATENCIÓN AL CLIENTE' },
+    { id: 9, area_trabajo: 'DESARROLLO DE SOFTWARE' },
+    { id: 10, area_trabajo: 'ADMINISTRACIÓN' },
+    { id: 11, area_trabajo: 'COMPRAS' },
+    { id: 12, area_trabajo: 'SISTEMAS' },
+    { id: 13, area_trabajo: 'LEGAL' }
+  ],
+  requerimientos: [
+    // Educación
+    { id: 1, requerimiento: 'Primaria', categoria: 'Educación' },
+    { id: 2, requerimiento: 'Secundaria', categoria: 'Educación' },
+    { id: 3, requerimiento: 'Bachillerato', categoria: 'Educación' },
+    { id: 4, requerimiento: 'Universitario', categoria: 'Educación' },
+    // Experiencia
+    { id: 5, requerimiento: '0 años de experiencia', categoria: 'Experiencia' },
+    { id: 6, requerimiento: '2 años de experiencia', categoria: 'Experiencia' },
+    { id: 7, requerimiento: '5 años de experiencia', categoria: 'Experiencia' },
+    { id: 8, requerimiento: '10 años de experiencia', categoria: 'Experiencia' },
+    // Idiomas
+    { id: 9, requerimiento: 'Español', categoria: 'Idiomas' },
+    { id: 10, requerimiento: 'Inglés', categoria: 'Idiomas' },
+    { id: 11, requerimiento: 'Español e Inglés', categoria: 'Idiomas' },
+    // Edad
+    { id: 12, requerimiento: '18-20', categoria: 'Edad' },
+    { id: 13, requerimiento: '21-30', categoria: 'Edad' },
+    { id: 14, requerimiento: '31-40', categoria: 'Edad' },
+    { id: 15, requerimiento: '41-50', categoria: 'Edad' }
+  ]
+};
 
 const EmpresaDashboard = () => {
   const navigate = useNavigate();
@@ -29,6 +82,22 @@ const EmpresaDashboard = () => {
   const [detallesAplicacion, setDetallesAplicacion] = useState(null);
   const [loadingDetalles, setLoadingDetalles] = useState(false);
 
+  // Estados para edición de empleos (basado en PublicarPuesto.jsx)
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [selectedEmpleo, setSelectedEmpleo] = useState(null);
+  const [editForm, setEditForm] = useState({
+    nombre_puesto: '',
+    sueldo: '',
+    descripcion: '',
+    id_tipo_contrato: '',
+    id_jornada_laboral: '',
+    id_modalidad_trabajo: '',
+    id_area_trabajo: '',
+    requerimientos: [],
+    urgente: false
+  });
+  const [loadingEdit, setLoadingEdit] = useState(false);
+
   // Cargar datos iniciales
   useEffect(() => {
     cargarDatos();
@@ -41,14 +110,14 @@ const EmpresaDashboard = () => {
 
       const token = localStorage.getItem('empresa_token');
       if (!token) {
-        navigate('/login-empresa');
+        navigate('/logineps');
         return;
       }
 
       // Cargar aplicaciones y empleos en paralelo
       const [aplicacionesResponse, empleosResponse] = await Promise.all([
         aplicacionesEmpresaApi.obtenerAplicaciones(token),
-        empleosEmpresaApi.obtenerHistorial()
+        empleosEmpresaApi.obtenerHistorial(token)
       ]);
 
       setAplicaciones(aplicacionesResponse.aplicaciones || []);
@@ -66,7 +135,7 @@ const EmpresaDashboard = () => {
       if (err.message.includes('Token') || err.message.includes('401')) {
         localStorage.removeItem('empresa_token');
         localStorage.removeItem('empresa_data');
-        navigate('/login-empresa');
+        navigate('/logineps');
       }
     } finally {
       setLoading(false);
@@ -167,6 +236,125 @@ const EmpresaDashboard = () => {
     }
   };
 
+  // Función para verificar si se puede editar un empleo
+  const puedeEditarEmpleo = (empleo) => {
+    console.log('Verificando si puede editar:', empleo.modificado, typeof empleo.modificado);
+    return empleo.modificado === 0 || empleo.modificado === '0' || empleo.modificado === null || empleo.modificado === undefined;
+  };
+
+  // Función para abrir modal de edición
+  const handleEditEmpleo = (empleo) => {
+    console.log('Editando empleo:', empleo);
+    console.log('Modificado:', empleo.modificado, typeof empleo.modificado);
+    
+    setSelectedEmpleo(empleo);
+    setEditForm({
+      nombre_puesto: empleo.nombre_puesto || '',
+      sueldo: empleo.sueldo || '',
+      descripcion: empleo.descripcion || '',
+      id_tipo_contrato: empleo.id_tipo_contrato || '',
+      id_jornada_laboral: empleo.id_jornada_laboral || '',
+      id_modalidad_trabajo: empleo.id_modalidad_trabajo || '',
+      id_area_trabajo: empleo.id_area_trabajo || '',
+      requerimientos: empleo.requerimientos || [],
+      urgente: empleo.urgente || false
+    });
+    setShowEditModal(true);
+  };
+
+  // Función para manejar cambios en el formulario de edición
+  const handleEditFormChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    
+    if (type === 'checkbox') {
+      setEditForm(prev => ({
+        ...prev,
+        [name]: checked
+      }));
+    } else {
+      setEditForm(prev => ({
+        ...prev,
+        [name]: value
+      }));
+    }
+  };
+
+  // Función para manejar selección de requerimientos
+  const handleRequerimientoToggle = (requerimientoId) => {
+    setEditForm(prev => ({
+      ...prev,
+      requerimientos: prev.requerimientos.includes(requerimientoId)
+        ? prev.requerimientos.filter(id => id !== requerimientoId)
+        : [...prev.requerimientos, requerimientoId]
+    }));
+  };
+
+  // Función para guardar cambios del empleo
+  const handleSaveEmpleo = async () => {
+    try {
+      setLoadingEdit(true);
+      
+      const token = localStorage.getItem('empresa_token');
+      
+      // Preparar datos para enviar (igual que en PublicarPuesto.jsx)
+      const dataToUpdate = {
+        id: selectedEmpleo.id,
+        nombre_puesto: editForm.nombre_puesto,
+        sueldo: parseFloat(editForm.sueldo),
+        descripcion: editForm.descripcion,
+        id_tipo_contrato: parseInt(editForm.id_tipo_contrato),
+        id_jornada_laboral: parseInt(editForm.id_jornada_laboral),
+        id_modalidad_trabajo: parseInt(editForm.id_modalidad_trabajo),
+        id_area_trabajo: parseInt(editForm.id_area_trabajo),
+        requerimientos: editForm.requerimientos,
+        urgente: editForm.urgente,
+        modificado: 1 // Marcar como modificado
+      };
+
+      console.log('Datos a actualizar:', dataToUpdate);
+      
+      const response = await empleosEmpresaApi.editarEmpleo(token, dataToUpdate);
+      
+      // Actualizar estado local
+      setEmpleos(prevEmpleos => 
+        prevEmpleos.map(emp => 
+          emp.id === selectedEmpleo.id 
+            ? { ...emp, ...editForm, modificado: 1 }
+            : emp
+        )
+      );
+      
+      setShowEditModal(false);
+      setSelectedEmpleo(null);
+      alert('Empleo actualizado exitosamente');
+      
+    } catch (err) {
+      console.error('Error actualizando empleo:', err);
+      alert('Error al actualizar el empleo: ' + err.message);
+    } finally {
+      setLoadingEdit(false);
+    }
+  };
+
+  // Función para formatear salario (igual que en PublicarPuesto.jsx)
+  const formatearSalario = (valor) => {
+    if (!valor) return '';
+    return parseFloat(valor).toLocaleString('es-GT', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  };
+
+  // Agrupar requerimientos por categoría
+  const requerimientosPorCategoria = CATALOGOS_ESTATICOS.requerimientos.reduce((acc, req) => {
+    const categoria = req.categoria;
+    if (!acc[categoria]) {
+      acc[categoria] = [];
+    }
+    acc[categoria].push(req);
+    return acc;
+  }, {});
+
   // Filtrar aplicaciones
   const aplicacionesFiltradas = aplicaciones.filter(aplicacion => {
     const matchesSearch = aplicacion.nombreCompleto?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -205,30 +393,30 @@ const EmpresaDashboard = () => {
   return (
     <Container fluid className="py-4">
       {/* Header */}
-    <Row className="mb-4">
-      <Col>
-        <div className="d-flex justify-content-between align-items-center">
-          <div>
-            <h1 className="mb-0">Panel de Empresa</h1>
-            <p className="text-muted mb-0">
-              Bienvenido, {empresaData?.nombre || 'Empresa'}
-            </p>
+      <Row className="mb-4">
+        <Col>
+          <div className="d-flex justify-content-between align-items-center">
+            <div>
+              <h1 className="mb-0">Panel de Empresa</h1>
+              <p className="text-muted mb-0">
+                Bienvenido, {empresaData?.nombre || 'Empresa'}
+              </p>
+            </div>
+            <div className="d-flex gap-2">
+              <Button 
+                variant="outline-primary" 
+                onClick={() => navigate('/empresa/perfile')}
+              >
+                Editar Perfil
+              </Button>
+              <Button variant="outline-danger" onClick={handleLogout}>
+                <FaSignOutAlt className="me-2" />
+                Cerrar Sesión
+              </Button>
+            </div>
           </div>
-          <div className="d-flex gap-2"> {/* Contenedor para los botones */}
-            <Button 
-              variant="outline-primary" 
-              onClick={() => navigate('/empresa/perfile')}
-            >
-              Editar Perfil
-            </Button>
-            <Button variant="outline-danger" onClick={handleLogout}>
-              <FaSignOutAlt className="me-2" />
-              Cerrar Sesión
-            </Button>
-          </div>
-        </div>
-      </Col>
-    </Row>
+        </Col>
+      </Row>
 
       {/* Error global */}
       {error && (
@@ -375,7 +563,7 @@ const EmpresaDashboard = () => {
                 <h5 className="mb-0">Empleos Publicados</h5>
                 <Button 
                   variant="primary" 
-                  onClick={() => navigate('/empresa/publicar-puesto')} // RUTA CORREGIDA
+                  onClick={() => navigate('/empresa/publicar-puesto')}
                 >
                   <FaPlus className="me-2" />
                   Publicar Nuevo Empleo
@@ -388,7 +576,7 @@ const EmpresaDashboard = () => {
                   <p className="text-muted">No tienes empleos publicados todavía</p>
                   <Button 
                     variant="primary" 
-                    onClick={() => navigate('/empresa/publicar-puesto')} // RUTA CORREGIDA
+                    onClick={() => navigate('/empresa/publicar-puesto')}
                   >
                     <FaPlus className="me-2" />
                     Publicar tu primer empleo
@@ -402,8 +590,11 @@ const EmpresaDashboard = () => {
                         <th>Puesto</th>
                         <th>Sueldo</th>
                         <th>Área</th>
+                        <th>Urgente</th>
                         <th>Aplicaciones</th>
                         <th>Estado</th>
+                        <th>Modificado</th>
+                        <th>Acciones</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -413,6 +604,11 @@ const EmpresaDashboard = () => {
                           <td>Q{empleo.sueldo?.toLocaleString()}</td>
                           <td>{empleo.area_trabajo}</td>
                           <td>
+                            <Badge bg={empleo.urgente ? 'danger' : 'secondary'}>
+                              {empleo.urgente ? 'Urgente' : 'Normal'}
+                            </Badge>
+                          </td>
+                          <td>
                             <Badge bg="info">
                               {empleo.total_aplicaciones || 0} aplicaciones
                             </Badge>
@@ -421,6 +617,32 @@ const EmpresaDashboard = () => {
                             <Badge bg={empleo.estado === 'Activo' ? 'success' : 'secondary'}>
                               {empleo.estado || 'Activo'}
                             </Badge>
+                          </td>
+                          <td>
+                            <Badge bg={empleo.modificado === 1 || empleo.modificado === '1' ? 'warning' : 'success'}>
+                              {empleo.modificado === 1 || empleo.modificado === '1' ? 'Modificado' : 'Original'}
+                            </Badge>
+                          </td>
+                          <td>
+                            {puedeEditarEmpleo(empleo) ? (
+                              <Button
+                                variant="outline-primary"
+                                size="sm"
+                                onClick={() => handleEditEmpleo(empleo)}
+                                title="Editar empleo"
+                              >
+                                <FaEdit />
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="outline-secondary"
+                                size="sm"
+                                disabled
+                                title="Ya no se puede modificar (empleo ya fue editado)"
+                              >
+                                <FaEdit />
+                              </Button>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -480,6 +702,204 @@ const EmpresaDashboard = () => {
         <Modal.Footer>
           <Button variant="secondary" onClick={() => setShowDetallesModal(false)}>
             Cerrar
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* Modal de Edición de Empleo */}
+      <Modal show={showEditModal} onHide={() => setShowEditModal(false)} size="xl">
+        <Modal.Header closeButton>
+          <Modal.Title>Editar Empleo</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <Alert variant="info" className="mb-3">
+            <strong>Nota:</strong> Solo puedes modificar cada empleo una vez. Después de guardar los cambios, no podrás editarlo nuevamente.
+          </Alert>
+          <Form>
+            <Row>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Nombre del Puesto *</Form.Label>
+                  <Form.Control
+                    type="text"
+                    name="nombre_puesto"
+                    value={editForm.nombre_puesto}
+                    onChange={handleEditFormChange}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Sueldo (Q) *</Form.Label>
+                  <Form.Control
+                    type="number"
+                    name="sueldo"
+                    value={editForm.sueldo}
+                    onChange={handleEditFormChange}
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    required
+                  />
+                  {editForm.sueldo && (
+                    <Form.Text className="text-muted">
+                      Q{formatearSalario(editForm.sueldo)}
+                    </Form.Text>
+                  )}
+                </Form.Group>
+              </Col>
+            </Row>
+            
+            <Row>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Tipo de Contrato *</Form.Label>
+                  <Form.Select
+                    name="id_tipo_contrato"
+                    value={editForm.id_tipo_contrato}
+                    onChange={handleEditFormChange}
+                    required
+                  >
+                    <option value="">Seleccionar tipo de contrato</option>
+                    {CATALOGOS_ESTATICOS.tipos_contrato.map(tipo => (
+                      <option key={tipo.id} value={tipo.id}>
+                        {tipo.contrato.charAt(0).toUpperCase() + tipo.contrato.slice(1)}
+                      </option>
+                    ))}
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Jornada Laboral *</Form.Label>
+                  <Form.Select
+                    name="id_jornada_laboral"
+                    value={editForm.id_jornada_laboral}
+                    onChange={handleEditFormChange}
+                    required
+                  >
+                    <option value="">Seleccionar jornada laboral</option>
+                    {CATALOGOS_ESTATICOS.jornadas_laborales.map(jornada => (
+                      <option key={jornada.id} value={jornada.id}>
+                        {jornada.jornada.charAt(0).toUpperCase() + jornada.jornada.slice(1)}
+                      </option>
+                    ))}
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+            </Row>
+
+            <Row>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Modalidad de Trabajo *</Form.Label>
+                  <Form.Select
+                    name="id_modalidad_trabajo"
+                    value={editForm.id_modalidad_trabajo}
+                    onChange={handleEditFormChange}
+                    required
+                  >
+                    <option value="">Seleccionar modalidad</option>
+                    {CATALOGOS_ESTATICOS.modalidades_trabajo.map(modalidad => (
+                      <option key={modalidad.id} value={modalidad.id}>
+                        {modalidad.modalidad.charAt(0).toUpperCase() + modalidad.modalidad.slice(1)}
+                      </option>
+                    ))}
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Área de Trabajo *</Form.Label>
+                  <Form.Select
+                    name="id_area_trabajo"
+                    value={editForm.id_area_trabajo}
+                    onChange={handleEditFormChange}
+                    required
+                  >
+                    <option value="">Seleccionar área de trabajo</option>
+                    {CATALOGOS_ESTATICOS.areas_trabajo.map(area => (
+                      <option key={area.id} value={area.id}>
+                        {area.area_trabajo}
+                      </option>
+                    ))}
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+            </Row>
+
+            <Form.Group className="mb-3">
+              <Form.Label>Descripción del Puesto *</Form.Label>
+              <Form.Control
+                as="textarea"
+                rows={4}
+                name="descripcion"
+                value={editForm.descripcion}
+                onChange={handleEditFormChange}
+                placeholder="Describe las responsabilidades, requisitos y beneficios del puesto..."
+                required
+              />
+            </Form.Group>
+
+            {/* Requerimientos */}
+            <Form.Group className="mb-3">
+              <Form.Label>Requerimientos</Form.Label>
+              <div className="border rounded p-3">
+                {Object.entries(requerimientosPorCategoria).map(([categoria, requerimientos]) => (
+                  <div key={categoria} className="mb-3">
+                    <h6 className="text-primary mb-2">{categoria}</h6>
+                    <Row>
+                      {requerimientos.map(req => (
+                        <Col md={6} key={req.id}>
+                          <Form.Check
+                            type="checkbox"
+                            id={`req-${req.id}`}
+                            label={req.requerimiento}
+                            checked={editForm.requerimientos.includes(req.id)}
+                            onChange={() => handleRequerimientoToggle(req.id)}
+                          />
+                        </Col>
+                      ))}
+                    </Row>
+                  </div>
+                ))}
+              </div>
+            </Form.Group>
+
+            {/* Urgente */}
+            <Form.Group className="mb-3">
+              <Form.Check
+                type="checkbox"
+                id="urgente"
+                name="urgente"
+                label="Marcar como urgente"
+                checked={editForm.urgente}
+                onChange={handleEditFormChange}
+              />
+              <Form.Text className="text-muted">
+                Los empleos marcados como urgentes aparecerán destacados en las búsquedas
+              </Form.Text>
+            </Form.Group>
+          </Form>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowEditModal(false)}>
+            Cancelar
+          </Button>
+          <Button 
+            variant="primary" 
+            onClick={handleSaveEmpleo}
+            disabled={loadingEdit}
+          >
+            {loadingEdit ? (
+              <>
+                <Spinner animation="border" size="sm" className="me-2" />
+                Guardando...
+              </>
+            ) : (
+              'Guardar Cambios'
+            )}
           </Button>
         </Modal.Footer>
       </Modal>
