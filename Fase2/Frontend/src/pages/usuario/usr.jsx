@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { 
   Container, Row, Col, Card, Form, Button, Alert, Spinner, Badge, 
   Tabs, Tab, Table, Modal, InputGroup 
 } from 'react-bootstrap';
 import { 
   FaSignOutAlt, FaSearch, FaMapMarkerAlt, FaFilter, FaBuilding, 
-  FaMoneyBillWave, FaClock, FaFileUpload, FaCalendarAlt, FaTrash 
+  FaMoneyBillWave, FaClock, FaFileUpload, FaCalendarAlt, FaTrash,
+  FaUser 
 } from 'react-icons/fa';
 import { usuarioApi, empleosUsuarioApi, aplicacionesUsuarioApi } from '../../services/usrApi';
 
@@ -273,15 +274,26 @@ const Usr = () => {
     <Container className="my-4">
       
       <div className="d-flex justify-content-between align-items-center mb-4">
-      <h1 className="m-0">Panel de Usuario</h1>
-      <Button 
-        variant="outline-danger" 
-        size="sm"
-        onClick={handleLogout}
-        className="d-flex align-items-center"
-      >
-        <FaSignOutAlt className="me-1" /> Cerrar Sesión
-      </Button>
+        <h1 className="m-0">Panel de Usuario</h1>
+        <div className="d-flex gap-2">
+          <Button 
+            as={Link}
+            to="/usuario/perfil"
+            variant="outline-primary" 
+            size="sm"
+            className="d-flex align-items-center"
+          >
+            <FaUser className="me-1" /> Ver Perfil
+          </Button>
+          <Button 
+            variant="outline-danger" 
+            size="sm"
+            onClick={handleLogout}
+            className="d-flex align-items-center"
+          >
+            <FaSignOutAlt className="me-1" /> Cerrar Sesión
+          </Button>
+        </div>
       </div>
 
       <Tabs activeKey={activeTab} onSelect={(k) => setActiveTab(k)} className="mb-4">
