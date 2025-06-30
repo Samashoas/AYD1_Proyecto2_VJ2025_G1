@@ -13,8 +13,8 @@ build:example:
     - echo "---------------FINAL DE COMPILACIÓN DE CAPA MEDIAX2--------------------"
   tags:
     - CICD_G1
-  only:
-    - develop  # asegúrate que esta es la rama correcta
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "Develop"'
 
 test:example:
   stage: test
@@ -24,8 +24,8 @@ test:example:
     - echo "---------------FINAL DE TEST--------------------"
   tags:
     - CICD_G1
-  only:
-    - develop
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "Develop"'
 
 deploy:deploy_app:
   stage: deploy
@@ -34,5 +34,5 @@ deploy:deploy_app:
     - echo "---------------FINAL DE DEPLOY--------------------"
   tags:
     - CICD_G1
-  only:
-    - develop
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "Develop"'
