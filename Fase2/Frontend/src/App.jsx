@@ -17,6 +17,7 @@ import CambiarPassword from './pages/inicio/usrCambiarContra';
 import RecuperarPasswordEmpresa from './pages/inicio/empRecuperarContra';
 import CambiarPasswordEmpresa from './pages/inicio/empCambiarContra';
 import Perfil from './pages/usuario/perfil'; 
+import Empi from './pages/empresa/perfile'; // Importar el componente de perfil de empresa
 
 
 function App() {
@@ -62,6 +63,9 @@ function App() {
         <Route path="/empresa/recuperar-password" element={<RecuperarPasswordEmpresa />} />
         <Route path="/empresa/cambiar-password" element={<CambiarPasswordEmpresa />} />
         <Route path="/usuario/perfil" element={<Perfil />} />
+        <Route path="/empresa/perfile" element={<Empi />} /> {/* Ruta para el perfil de empresa */}
+        {/* Puedes agregar más rutas aquí según sea necesario */}
+        
         
       </Routes>
     </div>
