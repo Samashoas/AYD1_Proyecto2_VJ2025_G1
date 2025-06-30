@@ -1690,7 +1690,6 @@ def aplicar_a_empleo(usuario_data, empleo_id):
         
         # Validar que sea base64 válido
         try:
-            import base64
             base64.b64decode(cv_base64)
         except Exception:
             return jsonify({'error': 'El CV debe estar en formato base64 válido'}), 400
@@ -2097,7 +2096,6 @@ def descargar_cv_aplicante(empresa_data, aplicacion_id):
             nombre_completo = resultado[1]
             
             # Decodificar base64 y retornar como PDF
-            import base64
             cv_data = base64.b64decode(cv_base64)
             
             # Crear nombre de archivo limpio
@@ -3960,6 +3958,284 @@ def obtener_todas_empresas(current_user):
                 }
             }), 200
             
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# ---------- Funcionalidades de Usuario --------
+@app.route('/api/usuario/perfil', methods=['GET'])
+@usuario_required
+def obtener_perfil_usuario(usuario_data):
+    """Obtener toda la información del perfil del usuario"""
+    try:
+        user_id = usuario_data['user_id']
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        try:
+            # Obtener información completa del usuario
+            query = """
+                SELECT 
+                    u.id,
+                    u.nombre,
+                    u.apellido,
+                    u.cui,
+                    u.genero,
+                    u.direccion,
+                    u.fecha_nacimiento,
+                    iu.telefono,
+                    iu.correo,
+                    iu.foto,
+                    iu.dpi,
+                    iu.estado_correo,
+                    u.estado,
+                    iu.id as info_usuario_id
+                FROM USUARIOS u
+                JOIN INFO_USUARIOS iu ON u.id_InfoUsuario = iu.id
+                WHERE u.id = %s AND u.estado = TRUE
+            """
+            
+            cursor.execute(query, (user_id,))
+            usuario = cursor.fetchone()
+            
+            if not usuario:
+                return jsonify({'error': 'Usuario no encontrado'}), 404
+            
+            # Convertir bytes a string para las imágenes
+            foto_base64 = usuario[9]
+            if isinstance(foto_base64, bytes):
+                foto_base64 = foto_base64.decode('utf-8')
+            elif foto_base64 is None:
+                foto_base64 = ""
+            
+            dpi_base64 = usuario[10]
+            if isinstance(dpi_base64, bytes):
+                dpi_base64 = dpi_base64.decode('utf-8')
+            elif dpi_base64 is None:
+                dpi_base64 = ""
+            
+            # Calcular estadísticas del usuario
+            cursor.execute("""
+                SELECT COUNT(*) FROM APLICACION_EMPLEO 
+                WHERE id_aplicante = %s AND EstadoAplicacion != 'cancelado'
+            """, (user_id,))
+            total_aplicaciones = cursor.fetchone()[0]
+            
+            cursor.execute("""
+                SELECT COUNT(*) FROM APLICACION_EMPLEO 
+                WHERE id_aplicante = %s AND EstadoAplicacion = 'finalista'
+            """, (user_id,))
+            veces_finalista = cursor.fetchone()[0]
+            
+            cursor.execute("""
+                SELECT COUNT(*) FROM APLICACION_EMPLEO 
+                WHERE id_aplicante = %s AND EstadoAplicacion = 'en proceso'
+            """, (user_id,))
+            aplicaciones_proceso = cursor.fetchone()[0]
+            
+            perfil_completo = {
+                "datos_personales": {
+                    "id": usuario[0],
+                    "nombre": usuario[1],
+                    "apellido": usuario[2],
+                    "nombre_completo": f"{usuario[1]} {usuario[2]}",
+                    "cui": usuario[3],
+                    "genero": usuario[4],
+                    "direccion": usuario[5],
+                    "fecha_nacimiento": usuario[6].strftime('%Y-%m-%d') if usuario[6] else None
+                },
+                "informacion_contacto": {
+                    "telefono": usuario[7],
+                    "correo": usuario[8],  # Solo lectura
+                    "correo_verificado": usuario[11]
+                },
+                "documentos": {
+                    "foto_perfil_base64": foto_base64,
+                    "dpi_base64": dpi_base64
+                },
+                "estado_cuenta": {
+                    "activa": usuario[12],
+                    "correo_verificado": usuario[11],
+                    "info_usuario_id": usuario[13]
+                },
+                "estadisticas": {
+                    "total_aplicaciones": total_aplicaciones,
+                    "veces_finalista": veces_finalista,
+                    "aplicaciones_en_proceso": aplicaciones_proceso
+                }
+            }
+            
+            return jsonify({
+                'message': 'Perfil de usuario obtenido exitosamente',
+                'perfil': perfil_completo
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Agregar después del endpoint anterior
+
+@app.route('/api/usuario/perfil', methods=['PUT'])
+@usuario_required
+def actualizar_perfil_usuario(usuario_data):
+    """Actualizar información del perfil del usuario (excepto correo electrónico)"""
+    try:
+        user_id = usuario_data['user_id']
+        data = request.get_json()
+        
+        if not data:
+            return jsonify({'error': 'No se proporcionaron datos para actualizar'}), 400
+        
+        # Campos permitidos para edición en tabla USUARIOS
+        campos_usuario_permitidos = ['nombre', 'apellido', 'cui', 'genero', 'direccion', 'fecha_nacimiento']
+        # Campos permitidos para edición en tabla INFO_USUARIOS (excepto correo)
+        campos_info_permitidos = ['telefono', 'foto', 'dpi']
+        
+        campos_usuario_actualizar = {}
+        campos_info_actualizar = {}
+        
+        # Separar campos por tabla
+        for campo in campos_usuario_permitidos:
+            if campo in data:
+                campos_usuario_actualizar[campo] = data[campo]
+        
+        for campo in campos_info_permitidos:
+            if campo in data:
+                campos_info_actualizar[campo] = data[campo]
+        
+        # Verificar que se proporcionó al menos un campo válido
+        if not campos_usuario_actualizar and not campos_info_actualizar:
+            return jsonify({'error': 'No se proporcionaron campos válidos para actualizar'}), 400
+        
+        # Validaciones específicas
+        if 'cui' in campos_usuario_actualizar:
+            if len(str(campos_usuario_actualizar['cui'])) != 13:
+                return jsonify({'error': 'El CUI debe tener exactamente 13 dígitos'}), 400
+        
+        if 'genero' in campos_usuario_actualizar:
+            genero = str(campos_usuario_actualizar['genero']).lower().strip()
+            if genero not in ['hombre', 'mujer', 'otro']:
+                return jsonify({'error': 'Género no válido. Debe ser: hombre, mujer u otro'}), 400
+            campos_usuario_actualizar['genero'] = genero
+        
+        if 'fecha_nacimiento' in campos_usuario_actualizar:
+            try:
+                from datetime import datetime
+                fecha_str = campos_usuario_actualizar['fecha_nacimiento']
+                if isinstance(fecha_str, str):
+                    datetime.strptime(fecha_str, '%Y-%m-%d')
+            except ValueError:
+                return jsonify({'error': 'Formato de fecha inválido. Use YYYY-MM-DD'}), 400
+        
+        # Validar que las imágenes en base64 sean válidas si se proporcionan
+        if 'foto' in campos_info_actualizar:
+            try:
+                if campos_info_actualizar['foto']:
+                    base64.b64decode(campos_info_actualizar['foto'])
+            except Exception:
+                return jsonify({'error': 'La foto debe estar en formato base64 válido'}), 400
+        
+        if 'dpi' in campos_info_actualizar:
+            try:
+                if campos_info_actualizar['dpi']:
+                    base64.b64decode(campos_info_actualizar['dpi'])
+            except Exception:
+                return jsonify({'error': 'El DPI debe estar en formato base64 válido'}), 400
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que el usuario existe y obtener id_InfoUsuario
+            cursor.execute("""
+                SELECT u.id, u.id_InfoUsuario 
+                FROM USUARIOS u 
+                WHERE u.id = %s AND u.estado = TRUE
+            """, (user_id,))
+            
+            usuario_data_db = cursor.fetchone()
+            if not usuario_data_db:
+                return jsonify({'error': 'Usuario no encontrado'}), 404
+            
+            id_info_usuario = usuario_data_db[1]
+            
+            # Actualizar tabla USUARIOS si hay campos
+            if campos_usuario_actualizar:
+                set_clause = ', '.join([f"{campo} = %s" for campo in campos_usuario_actualizar.keys()])
+                valores = list(campos_usuario_actualizar.values()) + [user_id]
+                
+                query_usuarios = f"UPDATE USUARIOS SET {set_clause} WHERE id = %s"
+                cursor.execute(query_usuarios, valores)
+            
+            # Actualizar tabla INFO_USUARIOS si hay campos
+            if campos_info_actualizar:
+                set_clause = ', '.join([f"{campo} = %s" for campo in campos_info_actualizar.keys()])
+                valores = list(campos_info_actualizar.values()) + [id_info_usuario]
+                
+                query_info = f"UPDATE INFO_USUARIOS SET {set_clause} WHERE id = %s"
+                cursor.execute(query_info, valores)
+            
+            conn.commit()
+            
+            # Obtener los datos actualizados
+            cursor.execute("""
+                SELECT 
+                    u.id,
+                    u.nombre,
+                    u.apellido,
+                    u.cui,
+                    u.genero,
+                    u.direccion,
+                    u.fecha_nacimiento,
+                    iu.telefono,
+                    iu.correo,
+                    iu.estado_correo,
+                    u.estado
+                FROM USUARIOS u
+                JOIN INFO_USUARIOS iu ON u.id_InfoUsuario = iu.id
+                WHERE u.id = %s
+            """, (user_id,))
+            
+            usuario_actualizado = cursor.fetchone()
+            
+            usuario_response = {
+                'id': usuario_actualizado[0],
+                'nombre': usuario_actualizado[1],
+                'apellido': usuario_actualizado[2],
+                'nombre_completo': f"{usuario_actualizado[1]} {usuario_actualizado[2]}",
+                'cui': usuario_actualizado[3],
+                'genero': usuario_actualizado[4],
+                'direccion': usuario_actualizado[5],
+                'fecha_nacimiento': usuario_actualizado[6].strftime('%Y-%m-%d') if usuario_actualizado[6] else None,
+                'telefono': usuario_actualizado[7],
+                'correo': usuario_actualizado[8],
+                'correo_verificado': usuario_actualizado[9],
+                'estado': usuario_actualizado[10]
+            }
+            
+            return jsonify({
+                'message': 'Perfil actualizado exitosamente',
+                'usuario_actualizado': usuario_response,
+                'campos_modificados': {
+                    'tabla_usuarios': list(campos_usuario_actualizar.keys()),
+                    'tabla_info_usuarios': list(campos_info_actualizar.keys())
+                }
+            }), 200
+            
+        except IntegrityError as e:
+            conn.rollback()
+            error_msg = str(e.orig)
+            if 'cui' in error_msg and 'UNIQUE' in error_msg:
+                return jsonify({'error': 'El CUI ya está registrado por otro usuario'}), 409
+            else:
+                return jsonify({'error': 'Error de integridad de datos'}), 400
+                
         finally:
             cursor.close()
             conn.close()
