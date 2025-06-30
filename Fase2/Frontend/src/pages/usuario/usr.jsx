@@ -7,12 +7,9 @@ import {
 import { 
   FaSignOutAlt, FaSearch, FaMapMarkerAlt, FaFilter, FaBuilding, 
   FaMoneyBillWave, FaClock, FaFileUpload, FaCalendarAlt, FaTrash,
-  FaUser 
+  FaUser, FaExclamationTriangle, FaPrint
 } from 'react-icons/fa';
 import { usuarioApi, empleosUsuarioApi, aplicacionesUsuarioApi } from '../../services/usrApi';
-
-
-// tenemos que realizar lo de editar perfil, que aparezca un boton que diga perfil y que pueda editar su perfil
 
 const Usr = () => {
   const navigate = useNavigate();
@@ -57,17 +54,206 @@ const Usr = () => {
     'cancelado': { text: 'Cancelado', variant: 'secondary' }
   };
 
-  // Filtros combinados
-  const trabajosFiltrados = trabajos.filter(trabajo => {
-  const coincideBusqueda = busqueda === '' || 
-                          trabajo.nombre_puesto.toLowerCase().includes(busqueda.toLowerCase()) ||
-                          trabajo.empresa.toLowerCase().includes(busqueda.toLowerCase());
-  const coincideUbicacion = filtroUbicacion === '' || 
-                          trabajo.ubicacion?.toLowerCase().includes(filtroUbicacion.toLowerCase());
-  const coincideArea = filtroArea === '' || filtroArea === 'todas' ||
-                      trabajo.area_trabajo === areas.find(a => a.id == filtroArea)?.nombre;
-  return coincideBusqueda && coincideUbicacion && coincideArea;
-});
+  // Función para imprimir postulación en PDF
+  const handleImprimirPDF = () => {
+    if (!trabajoSeleccionado) return;
+
+    // Crear una nueva ventana para imprimir
+    const ventanaImpresion = window.open('', '_blank');
+    
+    const contenidoHTML = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Postulación - ${trabajoSeleccionado.nombre_puesto}</title>
+        <meta charset="utf-8">
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            line-height: 1.6;
+            color: #333;
+          }
+          .header {
+            text-align: center;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+          }
+          .header h1 {
+            color: #3498db;
+            margin: 0;
+            font-size: 24px;
+          }
+          .header p {
+            margin: 5px 0;
+            color: #666;
+          }
+          .seccion {
+            margin-bottom: 25px;
+          }
+          .seccion h2 {
+            color: #2c3e50;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 5px;
+            font-size: 18px;
+          }
+          .info-item {
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+          }
+          .info-label {
+            font-weight: bold;
+            width: 150px;
+            color: #2c3e50;
+          }
+          .info-value {
+            flex: 1;
+          }
+          .descripcion {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-left: 4px solid #3498db;
+            margin: 10px 0;
+          }
+          .requerimientos ul {
+            margin: 10px 0;
+            padding-left: 20px;
+          }
+          .requerimientos li {
+            margin-bottom: 5px;
+          }
+          .badge-urgente {
+            background-color: #f39c12;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: bold;
+            display: inline-block;
+            margin-left: 10px;
+          }
+          .footer {
+            margin-top: 40px;
+            text-align: center;
+            color: #666;
+            border-top: 1px solid #eee;
+            padding-top: 15px;
+            font-size: 12px;
+          }
+          @media print {
+            body {
+              margin: 0;
+            }
+            .no-print {
+              display: none;
+            }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>${trabajoSeleccionado.nombre_puesto}</h1>
+          ${trabajoSeleccionado.urgente ? '<span class="badge-urgente">⚠️ VACANTE URGENTE</span>' : ''}
+          <p>Detalles de la postulación laboral</p>
+          <p>Fecha de consulta: ${new Date().toLocaleDateString('es-GT')}</p>
+        </div>
+
+        <div class="seccion">
+          <h2>Información de la Empresa</h2>
+          <div class="info-item">
+            <span class="info-label">Empresa:</span>
+            <span class="info-value">${trabajoSeleccionado.empresa?.nombre || trabajoSeleccionado.empresa}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Ubicación:</span>
+            <span class="info-value">${trabajoSeleccionado.empresa?.ubicacion || trabajoSeleccionado.ubicacion}</span>
+          </div>
+        </div>
+
+        <div class="seccion">
+          <h2>Detalles del Puesto</h2>
+          <div class="info-item">
+            <span class="info-label">Salario:</span>
+            <span class="info-value">${formatearSalario(trabajoSeleccionado.oferta?.sueldo_mensual || trabajoSeleccionado.sueldo)}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Tipo de Contrato:</span>
+            <span class="info-value">${trabajoSeleccionado.oferta?.tipo_contrato || trabajoSeleccionado.tipo_contrato}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Jornada Laboral:</span>
+            <span class="info-value">${trabajoSeleccionado.oferta?.jornada_laboral || trabajoSeleccionado.jornada_laboral}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Modalidad:</span>
+            <span class="info-value">${trabajoSeleccionado.oferta?.modalidad_trabajo || trabajoSeleccionado.modalidad_trabajo}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Área de Trabajo:</span>
+            <span class="info-value">${trabajoSeleccionado.oferta?.area_trabajo || trabajoSeleccionado.area_trabajo}</span>
+          </div>
+        </div>
+
+        <div class="seccion">
+          <h2>Descripción del Puesto</h2>
+          <div class="descripcion">
+            ${trabajoSeleccionado.oferta?.descripcion_extendida || trabajoSeleccionado.descripcion || 'No disponible'}
+          </div>
+        </div>
+
+        ${trabajoSeleccionado.requerimientos_empresa && trabajoSeleccionado.requerimientos_empresa.length > 0 ? `
+        <div class="seccion requerimientos">
+          <h2>Requerimientos del Puesto</h2>
+          <ul>
+            ${trabajoSeleccionado.requerimientos_empresa.map(req => `<li>${req.descripcion}</li>`).join('')}
+          </ul>
+        </div>
+        ` : ''}
+
+        <div class="footer">
+          <p>Documento generado desde la plataforma de búsqueda de empleos</p>
+          <p>Para más información, contacta directamente con la empresa</p>
+        </div>
+      </body>
+      </html>
+    `;
+
+    ventanaImpresion.document.write(contenidoHTML);
+    ventanaImpresion.document.close();
+    
+    // Esperar a que se cargue el contenido y luego imprimir
+    ventanaImpresion.onload = () => {
+      setTimeout(() => {
+        ventanaImpresion.print();
+        ventanaImpresion.close();
+      }, 500);
+    };
+  };
+
+  // Filtros combinados y ordenados por urgencia
+  const trabajosFiltrados = trabajos
+    .filter(trabajo => {
+      const coincideBusqueda = busqueda === '' || 
+                            trabajo.nombre_puesto.toLowerCase().includes(busqueda.toLowerCase()) ||
+                            trabajo.empresa.toLowerCase().includes(busqueda.toLowerCase());
+      
+      // Mejorada búsqueda por ubicación - busca en la ubicación de la empresa
+      const ubicacionEmpresa = trabajo.empresa_ubicacion || trabajo.ubicacion || '';
+      const coincideUbicacion = filtroUbicacion === '' || 
+                              ubicacionEmpresa.toLowerCase().includes(filtroUbicacion.toLowerCase());
+      
+      const coincideArea = filtroArea === '' || filtroArea === 'todas' ||
+                          trabajo.area_trabajo === areas.find(a => a.id == filtroArea)?.nombre;
+      return coincideBusqueda && coincideUbicacion && coincideArea;
+    })
+    .sort((a, b) => {
+      // Ordenar primero los urgentes, luego por fecha (más recientes primero)
+      if (a.urgente && !b.urgente) return -1;
+      if (!a.urgente && b.urgente) return 1;
+      return new Date(b.fecha_publicacion) - new Date(a.fecha_publicacion);
+    });
 
   // Cargar datos iniciales
   useEffect(() => {
@@ -131,26 +317,26 @@ const Usr = () => {
 
   // Manejar clic en "Ver detalles y postularse"
   const handleVerDetalles = async (trabajo) => {
-  try {
-    console.log('Verificando aplicación para empleo ID:', trabajo.id);
-    
-    // Verificar si ya aplicó a este empleo específico
-    const response = await empleosUsuarioApi.verificarAplicacionExistente(trabajo.id);
-    console.log('Respuesta verificación:', response);
-    
-    const detalleResponse = await empleosUsuarioApi.obtenerDetalleEmpleo(trabajo.id);
-    console.log('Detalles del empleo:', detalleResponse);
-    
-    setTrabajoSeleccionado({
-      ...detalleResponse.empleo,
-      ya_aplico: response.ya_aplico
-    });
-    setShowModal(true);
-  } catch (err) {
-    console.error('Error al cargar detalles del empleo:', err);
-    alert('Error al cargar detalles del empleo: ' + err.message);
-  }
-};
+    try {
+      console.log('Verificando aplicación para empleo ID:', trabajo.id);
+      
+      // Verificar si ya aplicó a este empleo específico
+      const response = await empleosUsuarioApi.verificarAplicacionExistente(trabajo.id);
+      console.log('Respuesta verificación:', response);
+      
+      const detalleResponse = await empleosUsuarioApi.obtenerDetalleEmpleo(trabajo.id);
+      console.log('Detalles del empleo:', detalleResponse);
+      
+      setTrabajoSeleccionado({
+        ...detalleResponse.empleo,
+        ya_aplico: response.ya_aplico
+      });
+      setShowModal(true);
+    } catch (err) {
+      console.error('Error al cargar detalles del empleo:', err);
+      alert('Error al cargar detalles del empleo: ' + err.message);
+    }
+  };
 
   // Manejar cambio de archivo CV
   const handleArchivoChange = (e) => {
@@ -164,59 +350,59 @@ const Usr = () => {
   };
 
   const handleAplicar = async () => {
-  if (!archivoCV) {
-    alert('Por favor seleccione su CV en formato PDF');
-    return;
-  }
-
-  // Verificar nuevamente si ya aplicó a este empleo específico
-  try {
-    const verificacion = await empleosUsuarioApi.verificarAplicacionExistente(trabajoSeleccionado.id);
-    if (verificacion.ya_aplico) {
-      alert('Ya has aplicado a este empleo específico');
+    if (!archivoCV) {
+      alert('Por favor seleccione su CV en formato PDF');
       return;
     }
-  } catch (err) {
-    console.error('Error verificando aplicación:', err);
-  }
 
-  try {
-    setEnviandoAplicacion(true);
-    
-    console.log('Convirtiendo PDF a base64...');
-    const pdfResponse = await empleosUsuarioApi.convertirPdfABase64(archivoCV);
-    console.log('PDF convertido exitosamente');
-    
-    console.log('Enviando aplicación al empleo ID:', trabajoSeleccionado.id);
-    await empleosUsuarioApi.aplicarEmpleo(trabajoSeleccionado.id, pdfResponse.base64_content);
-    console.log('Aplicación enviada exitosamente');
-    
-    setAplicacionExitosa(true);
-    
-    // Actualizar el estado del trabajo seleccionado
-    setTrabajoSeleccionado(prev => ({
-      ...prev,
-      ya_aplico: true
-    }));
-    
-    setTimeout(() => {
-      setShowModal(false);
-      setAplicacionExitosa(false);
-      setArchivoCV(null);
-      setTrabajoSeleccionado(null);
-      // Recargar aplicaciones si estamos en ese tab
-      if (activeTab === 'aplicaciones') {
-        cargarAplicaciones();
+    // Verificar nuevamente si ya aplicó a este empleo específico
+    try {
+      const verificacion = await empleosUsuarioApi.verificarAplicacionExistente(trabajoSeleccionado.id);
+      if (verificacion.ya_aplico) {
+        alert('Ya has aplicado a este empleo específico');
+        return;
       }
-    }, 2000);
-    
-  } catch (err) {
-    console.error('Error detallado:', err);
-    alert('Error al enviar aplicación: ' + err.message);
-  } finally {
-    setEnviandoAplicacion(false);
-  }
-};
+    } catch (err) {
+      console.error('Error verificando aplicación:', err);
+    }
+
+    try {
+      setEnviandoAplicacion(true);
+      
+      console.log('Convirtiendo PDF a base64...');
+      const pdfResponse = await empleosUsuarioApi.convertirPdfABase64(archivoCV);
+      console.log('PDF convertido exitosamente');
+      
+      console.log('Enviando aplicación al empleo ID:', trabajoSeleccionado.id);
+      await empleosUsuarioApi.aplicarEmpleo(trabajoSeleccionado.id, pdfResponse.base64_content);
+      console.log('Aplicación enviada exitosamente');
+      
+      setAplicacionExitosa(true);
+      
+      // Actualizar el estado del trabajo seleccionado
+      setTrabajoSeleccionado(prev => ({
+        ...prev,
+        ya_aplico: true
+      }));
+      
+      setTimeout(() => {
+        setShowModal(false);
+        setAplicacionExitosa(false);
+        setArchivoCV(null);
+        setTrabajoSeleccionado(null);
+        // Recargar aplicaciones si estamos en ese tab
+        if (activeTab === 'aplicaciones') {
+          cargarAplicaciones();
+        }
+      }, 2000);
+      
+    } catch (err) {
+      console.error('Error detallado:', err);
+      alert('Error al enviar aplicación: ' + err.message);
+    } finally {
+      setEnviandoAplicacion(false);
+    }
+  };
 
   // Manejar eliminación de aplicación
   const handleEliminarAplicacion = (aplicacion) => {
@@ -325,7 +511,7 @@ const Usr = () => {
                   </InputGroup.Text>
                   <Form.Control
                     type="text"
-                    placeholder="Ubicación..."
+                    placeholder="Ubicación de la empresa..."
                     value={filtroUbicacion}
                     onChange={(e) => setFiltroUbicacion(e.target.value)}
                   />
@@ -354,7 +540,6 @@ const Usr = () => {
           
           {/* Filtros rápidos */}
           <div className="mb-4 d-flex flex-wrap gap-2">
-            
             <Button variant="outline-secondary" onClick={() => {
               setBusqueda('');
               setFiltroUbicacion('');
@@ -392,16 +577,26 @@ const Usr = () => {
                 <h5 className="m-0">
                   {trabajosFiltrados.length} {trabajosFiltrados.length === 1 ? 'oferta' : 'ofertas'} encontradas
                 </h5>
-                <small className="text-muted">Ordenados por más recientes</small>
+                <small className="text-muted">Ordenados por urgentes primero y más recientes</small>
               </div>
               
               {/* Listado de trabajos */}
               <Row xs={1} md={2} lg={3} className="g-4">
                 {trabajosFiltrados.map((trabajo) => (
                   <Col key={trabajo.id}>
-                    <Card className="h-100 shadow-sm border-0">
+                    <Card className={`h-100 shadow-sm border-0 position-relative hover-effect ${trabajo.urgente ? 'border-warning border-2' : ''}`}>
+                      {/* Badge de urgente en la esquina superior derecha */}
+                      {trabajo.urgente && (
+                        <div className="position-absolute top-0 end-0 m-2">
+                          <Badge bg="warning" text="dark" className="px-2 py-1 fw-bold">
+                            <FaExclamationTriangle className="me-1" />
+                            URGENTE
+                          </Badge>
+                        </div>
+                      )}
+                      
                       <Card.Body className="d-flex flex-column">
-                        <div className="mb-3">
+                        <div className="mb-3" style={{ paddingTop: trabajo.urgente ? '25px' : '0' }}>
                           <h5 className="card-title text-primary fw-bold mb-1">
                             {trabajo.nombre_puesto}
                           </h5>
@@ -411,7 +606,7 @@ const Usr = () => {
                           </p>
                           <p className="text-muted mb-1">
                             <FaMapMarkerAlt className="me-2" />
-                            {trabajo.ubicacion}
+                            {trabajo.empresa_ubicacion || trabajo.ubicacion}
                           </p>
                           <p className="text-success fw-bold mb-2">
                             <FaMoneyBillWave className="me-2" />
@@ -431,10 +626,18 @@ const Usr = () => {
                           </Badge>
                         </div>
                         
-                        <p className="text-muted small">
+                        <p className="text-muted small flex-grow-1">
                           {trabajo.descripcion?.substring(0, 100)}...
                         </p>
+
+                        <div className="mt-auto">
+                          <small className="text-muted">
+                            <FaClock className="me-1" />
+                            Publicado {formatFecha(trabajo.fecha_publicacion)}
+                          </small>
+                        </div>
                       </Card.Body>
+                      
                       <Card.Footer className="bg-white border-0">
                         <Button 
                           variant="primary" 
@@ -553,7 +756,19 @@ const Usr = () => {
       {/* MODAL: VER DETALLES Y APLICAR */}
       <Modal show={showModal} onHide={() => setShowModal(false)} size="lg">
         <Modal.Header closeButton>
-          <Modal.Title>Detalles del Empleo</Modal.Title>
+          <Modal.Title className="d-flex justify-content-between align-items-center w-100">
+            <span>Detalles del Empleo</span>
+            <Button
+              variant="outline-secondary"
+              size="sm"
+              onClick={handleImprimirPDF}
+              className="d-flex align-items-center"
+              disabled={!trabajoSeleccionado}
+            >
+              <FaPrint className="me-1" />
+              Imprimir PDF
+            </Button>
+          </Modal.Title>
         </Modal.Header>
         <Modal.Body>
           {trabajoSeleccionado && (
@@ -572,7 +787,15 @@ const Usr = () => {
               
               <Row>
                 <Col md={8}>
-                  <h3 className="text-primary">{trabajoSeleccionado.nombre_puesto}</h3>
+                  <div className="d-flex justify-content-between align-items-start mb-3">
+                    <h3 className="text-primary">{trabajoSeleccionado.nombre_puesto}</h3>
+                    {trabajoSeleccionado.urgente && (
+                      <Badge bg="warning" text="dark" className="ms-2">
+                        <FaExclamationTriangle className="me-1" /> VACANTE URGENTE
+                      </Badge>
+                    )}
+                  </div>
+                  
                   <div className="mb-3">
                     <div className="mb-2">
                       <FaBuilding className="me-2 text-muted" />
@@ -744,6 +967,9 @@ const Usr = () => {
           background-color: #3498db;
           border-color: #3498db;
           color: white;
+        }
+        .card {
+          position: relative;
         }
       `}</style>
     </Container>
