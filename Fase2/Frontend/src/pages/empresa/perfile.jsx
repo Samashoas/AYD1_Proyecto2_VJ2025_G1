@@ -6,6 +6,7 @@ import {
 } from 'react-bootstrap';
 import { FaBuilding, FaEdit, FaSave, FaTimes, FaCamera, FaArrowLeft, FaChartBar } from 'react-icons/fa';
 import { empresaApi } from '../../services/empresaApi';
+import { empresaAuth } from '../../services/empresaApi';
 
 const PerfilEmp = () => {
   const navigate = useNavigate();
@@ -46,8 +47,7 @@ const PerfilEmp = () => {
         setError(null);
         
         // Obtener datos del perfil usando el nuevo endpoint
-        const { empresa: empresaData, estadisticas: estadisticasData } = await empresaApi.obtenerPerfil();
-        
+        const { empresa: empresaData, estadisticas: estadisticasData } = await empresaAuth.obtenerperfil();        console.log(empresa);
         setEmpresa({
           nombre: empresaData.nombre,
           nit: empresaData.nit,

@@ -23,7 +23,8 @@ const getAuthHeaders = () => {
 };
 
 // Servicios de autenticación y registro para empresas
-const empresaAuth = {
+export const empresaAuth = {
+  // Registro de empresa  
   registrar: async (formData) => {
     const payload = {
       nombre: formData.nombreEmpresa,
@@ -42,9 +43,11 @@ const empresaAuth = {
       body: JSON.stringify(payload)
     });
     
-    return handleResponse(response);
+    const result = await handleResponse(response);
+    return result;
   },
 
+  // Login de empresa
   login: async (correo, passw) => {
     const response = await fetch(`${API_BASE_URL}/login/empresa`, {
       method: 'POST',
@@ -52,12 +55,21 @@ const empresaAuth = {
       body: JSON.stringify({ correo, passw })
     });
     
+    const result = await handleResponse(response);
+    return result;
+  },
+  obtenerperfil: async () => {
+    const response = await fetch(`${API_BASE_URL}/empresa/perfil`, {
+      method: 'GET',
+      headers: getAuthHeaders()
+    });
     return handleResponse(response);
   }
+
 };
 
-// Mapeo de giros de negocio
-const girosNegocio = [
+// Mapeo de giros de negocio (debe coincidir con la base de datos)
+export const girosNegocio = [
   { id: 1, nombre: 'Restaurante' },
   { id: 2, nombre: 'Tienda de Ropa' },
   { id: 3, nombre: 'Papelería' },
@@ -75,7 +87,8 @@ const girosNegocio = [
   { id: 15, nombre: 'Agencia de Viajes' }
 ];
 
-const empleosEmpresaApi = {
+export const empleosEmpresaApi = {
+  // Obtener catálogos para el formulario
   obtenerCatalogos: async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/empresa/catalogos`, {
@@ -84,6 +97,7 @@ const empleosEmpresaApi = {
       return handleResponse(response);
     } catch (error) {
       console.warn('Error al obtener catálogos desde API, usando datos estáticos:', error);
+      // Fallback a datos estáticos si falla la API
       return {
         tipos_contrato: [
           { id: 1, contrato: 'indefinido' },
@@ -132,8 +146,9 @@ const empleosEmpresaApi = {
         ]
       };
     }
-  },
+},
 
+  // Publicar nuevo empleo
   publicarEmpleo: async (formData) => {
     const response = await fetch(`${API_BASE_URL}/empresa/empleo/publicar`, {
       method: 'POST',
@@ -143,6 +158,7 @@ const empleosEmpresaApi = {
     return handleResponse(response);
   },
 
+  // Obtener historial de empleos
   obtenerHistorial: async () => {
     const response = await fetch(`${API_BASE_URL}/empresa/empleos/historial`, {
       headers: getAuthHeaders()
@@ -151,16 +167,9 @@ const empleosEmpresaApi = {
   }
 };
 
-const empresaPerfilApi = {
-  obtenerPerfil: async () => {
-    const response = await fetch(`${API_BASE_URL}/empresa/perfil`, {
-      headers: getAuthHeaders()
-    });
-    return handleResponse(response);
-  }
-};
-
-const aplicacionesEmpresaApi = {
+// Servicios de aplicaciones
+export const aplicacionesEmpresaApi = {
+  // Obtener aplicaciones recibidas por la empresa
   obtenerAplicaciones: async (token) => {
     const response = await fetch(`${API_BASE_URL}/empresa/aplicaciones`, {
       headers: {
@@ -171,6 +180,7 @@ const aplicacionesEmpresaApi = {
     return handleResponse(response);
   },
 
+  // Ver CV de aplicante (marca automáticamente como visto)
   verCV: async (token, aplicacionId) => {
     const response = await fetch(`${API_BASE_URL}/empresa/aplicacion/${aplicacionId}/cv`, {
       headers: {
@@ -191,7 +201,7 @@ const aplicacionesEmpresaApi = {
       throw new Error('Error al descargar CV');
     }
     
-    return response.blob();
+    return response.blob(); // Retorna blob para descarga
   },
 
   obtenerDetallesAplicacion: async (token, aplicacionId) => {
@@ -203,6 +213,7 @@ const aplicacionesEmpresaApi = {
     return handleResponse(response);
   },
 
+  // Marcar aplicación como finalista
   marcarFinalista: async (token, aplicacionId) => {
     const response = await fetch(`${API_BASE_URL}/empresa/aplicacion/${aplicacionId}/finalista`, {
       method: 'PUT',
@@ -214,6 +225,7 @@ const aplicacionesEmpresaApi = {
     return handleResponse(response);
   },
 
+  // Marcar proceso como finalizado
   finalizarProceso: async (token, aplicacionId) => {
     const response = await fetch(`${API_BASE_URL}/empresa/aplicacion/${aplicacionId}/finalizar`, {
       method: 'PUT',
@@ -226,7 +238,8 @@ const aplicacionesEmpresaApi = {
   }
 };
 
-const authEmpresaApi = {
+export const authEmpresaApi = {
+  // Solicitar token de recuperación de contraseña
   solicitarRecuperacionPassword: async (correo) => {
     const response = await fetch(`${API_BASE_URL}/auth/empresa/solicitar-recuperacion-password`, {
       method: 'POST',
@@ -238,6 +251,7 @@ const authEmpresaApi = {
     return handleResponse(response);
   },
 
+  // Cambiar contraseña con token
   cambiarPasswordConToken: async (datosRecuperacion) => {
     const response = await fetch(`${API_BASE_URL}/auth/empresa/cambiar-password-con-token`, {
       method: 'POST',
@@ -249,6 +263,7 @@ const authEmpresaApi = {
     return handleResponse(response);
   },
 
+  // Verificar correo electrónico
   verificarCorreo: async (correo, token) => {
     const response = await fetch(`${API_BASE_URL}/auth/empresa/verificar-correo`, {
       method: 'POST',
@@ -261,22 +276,9 @@ const authEmpresaApi = {
   }
 };
 
-// Exportación principal unificada
 export const empresaApi = {
-  auth: empresaAuth,
-  perfil: empresaPerfilApi,
-  empleos: empleosEmpresaApi,
-  aplicaciones: aplicacionesEmpresaApi,
-  authMethods: authEmpresaApi,
-  girosNegocio
-};
-
-// Exportaciones individuales
-export { 
-  empresaAuth, 
-  empresaPerfilApi, 
-  empleosEmpresaApi, 
-  aplicacionesEmpresaApi, 
-  authEmpresaApi,
-  girosNegocio 
+  ...empresaAuth,
+  ...empleosEmpresaApi,
+  ...aplicacionesEmpresaApi,
+  ...authEmpresaApi,
 };
