@@ -9,34 +9,42 @@ import Usr from './pages/usuario/usr';
 import RegisterUsuario from './pages/usuario/registerusr';  
 import RegistrarEmpresa from './pages/empresa/registereps'; 
 import Eps from './pages/empresa/eps'; 
-import PublicarPuesto from './pages/empresa/PublicarPuesto'; // VERIFICAR IMPORTACIÓN
+import PublicarPuesto from './pages/empresa/PublicarPuesto';
 import Adm from './pages/admin/adm'; 
 import Haxd from './pages/admin/hash';
 import RecuperarPassword from './pages/inicio/usrRecuperarContra';
 import CambiarPassword from './pages/inicio/usrCambiarContra';
 import RecuperarPasswordEmpresa from './pages/inicio/empRecuperarContra';
 import CambiarPasswordEmpresa from './pages/inicio/empCambiarContra';
-import Perfil from './pages/usuario/perfil'; // Asegúrate de que este componente exista
+import Perfil from './pages/usuario/perfil'; 
 
 
 function App() {
   const [rol, setRol] = useState('guest');
   const location = useLocation();
 
-  // Rutas donde la NavBar debe estar oculta - CORREGIR RUTA
-  const hideNavbarPaths = [
-    '/empresa/eps',
-    '/empresa/publicar-puesto', // CAMBIAR ESTA LÍNEA (era '/empresa/PublicarPuesto')
-    '/usuario/usr',
+  // Rutas donde se debe mostrar la NavBar
+  const showNavbarPaths = [
+    '/loginad',
+    '/loginusr',
+    '/logineps',
+    '/',
+    '/usuario/registerusr',
+    '/empresa/registereps',
     '/admin/adm',
+    '/admin/hash',
+    '/usuario/recuperar-password',
+    '/usuario/cambiar-password',
+    '/empresa/recuperar-password',
+    '/empresa/cambiar-password'
   ];
 
-  const showNavbar = !hideNavbarPaths.includes(location.pathname);
+  const showNavbar = showNavbarPaths.includes(location.pathname);
 
   return (
     <div className="app-container">
       {showNavbar && <NavBar rol={rol} setRol={setRol} />}
-      
+
       <Routes>
         <Route path="/loginad" element={<LoginAdmin setRol={setRol} />} />
         <Route path="/loginusr" element={<LoginUsuario setRol={setRol} />} />
@@ -46,14 +54,15 @@ function App() {
         <Route path="/usuario/registerusr" element={<RegisterUsuario />} />
         <Route path="/empresa/registereps" element={<RegistrarEmpresa />} />
         <Route path="/empresa/eps" element={<Eps />} />
-        <Route path="/empresa/publicar-puesto" element={<PublicarPuesto />} /> {/* CORREGIR RUTA */}
+        <Route path="/empresa/publicar-puesto" element={<PublicarPuesto />} />
         <Route path="/admin/adm" element={<Adm />} />
         <Route path="/admin/hash" element={<Haxd />} />
         <Route path="/usuario/recuperar-password" element={<RecuperarPassword />} />
         <Route path="/usuario/cambiar-password" element={<CambiarPassword />} />
         <Route path="/empresa/recuperar-password" element={<RecuperarPasswordEmpresa />} />
         <Route path="/empresa/cambiar-password" element={<CambiarPasswordEmpresa />} />
-        <Route path="/usuario/perfil" element={<Perfil />} /> {/* Asegúrate de que este componente exista */}
+        <Route path="/usuario/perfil" element={<Perfil />} />
+        
       </Routes>
     </div>
   );

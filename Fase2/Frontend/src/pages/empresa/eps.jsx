@@ -205,22 +205,30 @@ const EmpresaDashboard = () => {
   return (
     <Container fluid className="py-4">
       {/* Header */}
-      <Row className="mb-4">
-        <Col>
-          <div className="d-flex justify-content-between align-items-center">
-            <div>
-              <h1 className="mb-0">Panel de Empresa</h1>
-              <p className="text-muted mb-0">
-                Bienvenido, {empresaData?.nombre || 'Empresa'}
-              </p>
-            </div>
+    <Row className="mb-4">
+      <Col>
+        <div className="d-flex justify-content-between align-items-center">
+          <div>
+            <h1 className="mb-0">Panel de Empresa</h1>
+            <p className="text-muted mb-0">
+              Bienvenido, {empresaData?.nombre || 'Empresa'}
+            </p>
+          </div>
+          <div className="d-flex gap-2"> {/* Contenedor para los botones */}
+            <Button 
+              variant="outline-primary" 
+              onClick={() => navigate('/empresa/perfilemp')}
+            >
+              Editar Perfil
+            </Button>
             <Button variant="outline-danger" onClick={handleLogout}>
               <FaSignOutAlt className="me-2" />
               Cerrar Sesión
             </Button>
           </div>
-        </Col>
-      </Row>
+        </div>
+      </Col>
+    </Row>
 
       {/* Error global */}
       {error && (
