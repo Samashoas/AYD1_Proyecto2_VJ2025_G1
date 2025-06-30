@@ -3229,6 +3229,96 @@ def obtener_detalles_empresa(current_user, empresa_id):
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
+@app.route('/api/admin/empresas/<int:empresa_id>/editar', methods=['PUT'])
+@admin_required
+def editar_empresa(current_user, empresa_id):
+    """Editar información de una empresa (sin correo ni archivos)"""
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'error': 'No se proporcionaron datos para actualizar'}), 400
+        
+        # Campos permitidos para edición
+        campos_permitidos = ['nombre', 'nit', 'direccion', 'telefono', 'id_GiroNegocio']
+        campos_a_actualizar = {}
+        
+        for campo in campos_permitidos:
+            if campo in data:
+                campos_a_actualizar[campo] = data[campo]
+        
+        if not campos_a_actualizar:
+            return jsonify({'error': 'No se proporcionaron campos válidos para actualizar'}), 400
+        
+        # Validaciones específicas
+        if 'nit' in campos_a_actualizar:
+            if len(str(campos_a_actualizar['nit'])) != 9:
+                return jsonify({'error': 'El NIT debe tener exactamente 9 dígitos'}), 400
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que la empresa existe
+            cursor.execute("SELECT id FROM EMPRESA WHERE id = %s", (empresa_id,))
+            if not cursor.fetchone():
+                return jsonify({'error': 'Empresa no encontrada'}), 404
+            
+            # Verificar que el giro de negocio existe si se está actualizando
+            if 'id_GiroNegocio' in campos_a_actualizar:
+                cursor.execute("SELECT id FROM GIRO_NEGOCIO WHERE id = %s", (campos_a_actualizar['id_GiroNegocio'],))
+                if not cursor.fetchone():
+                    return jsonify({'error': 'El giro de negocio especificado no existe'}), 400
+            
+            # Construir la consulta de actualización
+            set_clause = ', '.join([f"{campo} = %s" for campo in campos_a_actualizar.keys()])
+            valores = list(campos_a_actualizar.values()) + [empresa_id]
+            
+            query = f"UPDATE EMPRESA SET {set_clause} WHERE id = %s"
+            cursor.execute(query, valores)
+            conn.commit()
+            
+            # Obtener los datos actualizados
+            cursor.execute("""
+                SELECT e.id, e.nombre, e.nit, e.correo, e.direccion, e.telefono, 
+                       g.tipo_negocio, e.estado_correo, e.aceptado, e.estado
+                FROM EMPRESA e
+                JOIN GIRO_NEGOCIO g ON e.id_GiroNegocio = g.id
+                WHERE e.id = %s
+            """, (empresa_id,))
+            
+            empresa_actualizada = cursor.fetchone()
+            
+            return jsonify({
+                'message': 'Empresa actualizada exitosamente',
+                'empresa': {
+                    'id': empresa_actualizada[0],
+                    'nombre': empresa_actualizada[1],
+                    'nit': empresa_actualizada[2],
+                    'correo': empresa_actualizada[3],
+                    'direccion': empresa_actualizada[4],
+                    'telefono': empresa_actualizada[5],
+                    'giro_negocio': empresa_actualizada[6],
+                    'estado_correo': empresa_actualizada[7],
+                    'aceptado': empresa_actualizada[8],
+                    'estado': empresa_actualizada[9]
+                }
+            }), 200
+            
+        except IntegrityError as e:
+            conn.rollback()
+            error_msg = str(e.orig)
+            if 'nit' in error_msg and 'UNIQUE' in error_msg:
+                return jsonify({'error': 'El NIT ya está registrado por otra empresa'}), 409
+            else:
+                return jsonify({'error': 'Error de integridad de datos'}), 400
+                
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
 @app.route('/api/admin/usuarios/<int:usuario_id>/editar', methods=['PUT'])
 @admin_required
 def editar_usuario(current_user, usuario_id):
@@ -3796,6 +3886,78 @@ def reporte_resumen_general(current_user):
                 'message': 'Resumen general obtenido exitosamente',
                 'fecha_consulta': datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S'),
                 'resumen': resumen
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+@app.route('/api/admin/empresas/todas', methods=['GET'])
+@admin_required
+def obtener_todas_empresas(current_user):
+    """Obtener todas las empresas (pendientes y aceptadas) con información completa"""
+    try:
+        query = """ 
+            SELECT emp.id, emp.nombre, emp.nit, emp.correo, emp.direccion, 
+                   gn.tipo_negocio, emp.telefono, emp.foto, emp.estado_correo,
+                   emp.aceptado, emp.estado, gn.id as giro_id
+            FROM EMPRESA emp
+            JOIN GIRO_NEGOCIO gn ON emp.id_GiroNegocio = gn.id
+            WHERE emp.estado = TRUE
+            ORDER BY emp.aceptado DESC, emp.nombre ASC
+        """
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute(query)
+            empresas = cursor.fetchall()
+            
+            empresas_pendientes = []
+            empresas_aceptadas = []
+            
+            for empresa in empresas:
+                foto_base64 = empresa[7]
+                if isinstance(foto_base64, bytes):
+                    foto_base64 = foto_base64.decode('utf-8')
+                empresa_data = {
+                    "id": empresa[0],
+                    "nombre": empresa[1],
+                    "nit": empresa[2],
+                    "correo": empresa[3],
+                    "direccion": empresa[4],
+                    "giro_negocio": {
+                        "id": empresa[11],
+                        "nombre": empresa[5]
+                    },
+                    "telefono": empresa[6],
+                    "foto_instalaciones_base64": foto_base64,  # Imagen en base64
+                    "estado_correo": empresa[8],
+                    "aceptado": empresa[9],
+                    "estado": empresa[10],
+                    "estado_texto": "Aceptada" if empresa[9] else "Pendiente"
+                }
+                
+                if empresa[9]:  # Si está aceptada
+                    empresas_aceptadas.append(empresa_data)
+                else:  # Si está pendiente
+                    empresas_pendientes.append(empresa_data)
+            
+            return jsonify({
+                "message": "Todas las empresas obtenidas exitosamente",
+                "total": len(empresas),
+                "resumen": {
+                    "total_empresas": len(empresas),
+                    "empresas_aceptadas": len(empresas_aceptadas),
+                    "empresas_pendientes": len(empresas_pendientes)
+                },
+                "empresas": {
+                    "aceptadas": empresas_aceptadas,
+                    "pendientes": empresas_pendientes
+                }
             }), 200
             
         finally:
