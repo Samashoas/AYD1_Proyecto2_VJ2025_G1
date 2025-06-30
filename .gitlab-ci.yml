@@ -4,7 +4,6 @@ stages:
   - test
   - deploy
 
-
 build:example:
   stage: build
   script:
@@ -15,9 +14,7 @@ build:example:
   tags:
     - CICD_G1
   only:
-    refs:
-      - Develop
-
+    - develop  # asegúrate que esta es la rama correcta
 
 test:example:
   stage: test
@@ -28,19 +25,14 @@ test:example:
   tags:
     - CICD_G1
   only:
-    refs:
-      - Develop
+    - develop
 
-
-# Realiza el deploy de los servicios en kubernetes en el namespace de testk8s en el cluster de GCP
 deploy:deploy_app:
   stage: deploy
   script:
     - echo "---------------INICIO DE DEPLOY--------------------"
     - echo "---------------FINAL DE DEPLOY--------------------"
-  only:
-    refs:
-      - CICD_G1
   tags:
-    - Develop
-  
+    - CICD_G1
+  only:
+    - develop
