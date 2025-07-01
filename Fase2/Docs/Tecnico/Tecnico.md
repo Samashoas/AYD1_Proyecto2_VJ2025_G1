@@ -736,7 +736,63 @@ const Usr = () => {
 </style>
 ```
 
-## 6. **Notas Adicionales**
+## 📘 Servicios AWS utilizados en el despliegue
+
+### 🗄️ Amazon RDS (Relational Database Service)
+
+Amazon RDS es un servicio de base de datos relacional administrado por AWS. Permite configurar, operar y escalar una base de datos en la nube con facilidad. En este proyecto se utilizó **MySQL** como motor de base de datos, alojado en una instancia de RDS, lo que proporciona alta disponibilidad, respaldo automático y seguridad gestionada.
+
+#### Características relevantes:
+- **Motor:** MySQL 8.0
+- **Ventajas clave:**
+  - Backups automáticos y snapshots manuales.
+  - Alta disponibilidad y replicación en zonas múltiples (Multi-AZ).
+  - Administración de escalabilidad de almacenamiento.
+  - Acceso seguro mediante VPC y grupos de seguridad.
+
+#### Uso en el proyecto:
+- Almacenamiento de usuarios, empresas, ofertas laborales, postulaciones y autenticación.
+- Conectado directamente desde la aplicación Flask desplegada en EC2 mediante credenciales seguras.
+- Configuración de acceso restringido por IP o por grupo de seguridad.
+
+---
+
+### 💻 Amazon EC2 (Elastic Compute Cloud)
+
+Amazon EC2 proporciona capacidad de cómputo escalable en la nube. Es el servicio en el que se desplegó el **backend desarrollado con Python y Flask**, permitiendo exponer una API RESTful a través de internet, en conjunto con la base de datos RDS y el frontend React.
+
+#### Características relevantes:
+- **Sistema operativo:** Ubuntu Server 22.04 LTS
+- **Tipo de instancia recomendado:** t2.micro / t3.small (para pruebas y ambientes educativos)
+- **Ventajas clave:**
+  - Control total sobre el entorno del servidor.
+  - Integración con otros servicios de AWS como RDS, S3 y CloudWatch.
+  - Escalabilidad vertical y horizontal.
+  - Acceso SSH seguro para administración remota.
+
+### Uso en el proyecto:
+- Despliegue del backend Flask con `gunicorn` o `uwsgi`.
+- Servidor accesible a través de IP pública o DNS proporcionado por EC2.
+- Configuración de `nginx` como proxy inverso (opcional).
+- Integración con GitLab CI/CD para despliegue automatizado en push a rama `main`.
+
+---
+
+### 🔐 Seguridad y configuración
+
+- **RDS:** Accesible solo desde la IP del servidor EC2 (controlado mediante grupo de seguridad).
+- **EC2:** Puerto 22 abierto para SSH (limitado por IP), puerto 5000 o 80/443 para el backend y API.
+- **Variables sensibles:** Almacenadas como variables de entorno en EC2 (`.env`) y no incluidas en el repositorio.
+
+---
+
+### 🛠️ Herramientas adicionales
+
+- **GitLab CI/CD:** para automatizar despliegues del backend.
+- **Docker (opcional):** para contenerizar el backend y facilitar la portabilidad.
+- **Postman:** para pruebas de endpoints una vez desplegados.
+
+### 6. **Notas Adicionales**
 - **Interactividad**: Filtros dinámicos, modales para postulación y eliminación, alertas de éxito.
 - **Validación**: Verifica que el CV sea PDF (`handleArchivoChange`) y requiere CV para postularse.
 - **Limitaciones**: Datos simulados; en un entorno real, se conectarían a una API. La funcionalidad de subir CV no está implementada en el backend.
@@ -744,5 +800,6 @@ const Usr = () => {
 - **Formato de Fechas**: Fechas relativas para una mejor experiencia de usuario.
 
 Este componente es intuitivo, modular y diseñado para facilitar la búsqueda y gestión de empleos por parte de los usuarios.
-
-v1.0.0
+ 
+Agradecimientos especiales: [Agradecimientos](https://medium.com/@dabeenp22/aws-access-denied-by-ec2-instance-connect-fadf6db9b5ef)
+v2.0.0
