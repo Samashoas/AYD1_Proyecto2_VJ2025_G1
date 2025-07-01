@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Container, Row, Col, Card, Button, Table, Badge, Tabs, Tab, Spinner, Alert, Form, InputGroup, Modal } from 'react-bootstrap';
-import { FaSignOutAlt, FaPlus, FaEye, FaDownload, FaSearch, FaFilter, FaStar, FaCheck, FaTimes, FaEdit, FaExclamationTriangle } from 'react-icons/fa';
+import { FaSignOutAlt, FaPlus, FaEye, FaDownload, FaSearch, FaFilter, FaStar, FaCheck, FaTimes, FaEdit, FaExclamationTriangle, FaTimesCircle, FaCalendarAlt } from 'react-icons/fa';
 import { empleosEmpresaApi, aplicacionesEmpresaApi } from '../../services/empresaApi';
 import CVViewer from './CVViewer';
 
@@ -69,9 +69,19 @@ const EmpresaDashboard = () => {
   const [error, setError] = useState(null);
   const [empresaData, setEmpresaData] = useState(null);
   
-  // Estados para filtros
+  // Estados para filtros de aplicaciones
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
+  
+  // Estados para filtros de empleos
+  const [empleoFilters, setEmpleoFilters] = useState({
+    fechaDesde: '',
+    fechaHasta: '',
+    jornada: '',
+    modalidad: '',
+    area: '',
+    estado: ''
+  });
   
   // Estados para CV viewer
   const [showCVViewer, setShowCVViewer] = useState(false);
@@ -106,6 +116,11 @@ const EmpresaDashboard = () => {
     descripcion: ''
   });
   const [loadingReport, setLoadingReport] = useState(false);
+
+  // Estados para finalizar proceso de empleo
+  const [showFinalizarEmpleoModal, setShowFinalizarEmpleoModal] = useState(false);
+  const [selectedEmpleoFinalizar, setSelectedEmpleoFinalizar] = useState(null);
+  const [loadingFinalizarEmpleo, setLoadingFinalizarEmpleo] = useState(false);
 
   // Motivos de reporte predefinidos
   const motivosReporte = [
@@ -230,7 +245,7 @@ const EmpresaDashboard = () => {
     }
   };
 
-  // Función para finalizar proceso
+  // Función para finalizar proceso individual
   const handleFinalizarProceso = async (aplicacionId) => {
     if (!confirm('¿Está seguro de que desea finalizar el proceso para este aplicante?')) {
       return;
@@ -253,6 +268,52 @@ const EmpresaDashboard = () => {
     } catch (err) {
       console.error('Error finalizando proceso:', err);
       alert('Error al finalizar el proceso: ' + err.message);
+    }
+  };
+
+  // Función para finalizar todo el proceso de empleo
+  const handleFinalizarProcesoEmpleo = (empleo) => {
+    setSelectedEmpleoFinalizar(empleo);
+    setShowFinalizarEmpleoModal(true);
+  };
+
+  // Función para confirmar finalización del proceso de empleo
+  const handleConfirmarFinalizacionEmpleo = async () => {
+    try {
+      setLoadingFinalizarEmpleo(true);
+      
+      const token = localStorage.getItem('empresa_token');
+      
+      const response = await empleosEmpresaApi.finalizarProcesoCompleto(token, selectedEmpleoFinalizar.id);
+      
+      // Actualizar estado local del empleo
+      setEmpleos(prevEmpleos => 
+        prevEmpleos.map(emp => 
+          emp.id === selectedEmpleoFinalizar.id 
+            ? { ...emp, estado: 'Finalizado', proceso_activo: false }
+            : emp
+        )
+      );
+
+      // Actualizar aplicaciones relacionadas
+      setAplicaciones(prevAplicaciones => 
+        prevAplicaciones.map(app => 
+          app.empleo_id === selectedEmpleoFinalizar.id && app.estado === 'Pendiente'
+            ? { ...app, estado: 'Proceso Finalizado' }
+            : app
+        )
+      );
+      
+      setShowFinalizarEmpleoModal(false);
+      setSelectedEmpleoFinalizar(null);
+      
+      alert(`Proceso finalizado exitosamente. Se han notificado ${response.notificados || 0} aplicantes por correo electrónico.`);
+      
+    } catch (err) {
+      console.error('Error finalizando proceso de empleo:', err);
+      alert('Error al finalizar el proceso: ' + err.message);
+    } finally {
+      setLoadingFinalizarEmpleo(false);
     }
   };
 
@@ -416,6 +477,27 @@ const EmpresaDashboard = () => {
     }
   };
 
+  // Función para manejar cambios en filtros de empleos
+  const handleEmpleoFilterChange = (e) => {
+    const { name, value } = e.target;
+    setEmpleoFilters(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  // Función para limpiar filtros de empleos
+  const handleClearEmpleoFilters = () => {
+    setEmpleoFilters({
+      fechaDesde: '',
+      fechaHasta: '',
+      jornada: '',
+      modalidad: '',
+      area: '',
+      estado: ''
+    });
+  };
+
   // Función para formatear salario (igual que en PublicarPuesto.jsx)
   const formatearSalario = (valor) => {
     if (!valor) return '';
@@ -441,6 +523,44 @@ const EmpresaDashboard = () => {
                          aplicacion.puesto?.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = filterStatus === '' || aplicacion.estado === filterStatus;
     return matchesSearch && matchesStatus;
+  });
+
+  // Filtrar empleos
+  const empleosFiltrados = empleos.filter(empleo => {
+    // Filtro por fecha de publicación
+    if (empleoFilters.fechaDesde && empleo.fecha_publicacion) {
+      const fechaEmpleo = new Date(empleo.fecha_publicacion);
+      const fechaDesde = new Date(empleoFilters.fechaDesde);
+      if (fechaEmpleo < fechaDesde) return false;
+    }
+    
+    if (empleoFilters.fechaHasta && empleo.fecha_publicacion) {
+      const fechaEmpleo = new Date(empleo.fecha_publicacion);
+      const fechaHasta = new Date(empleoFilters.fechaHasta);
+      if (fechaEmpleo > fechaHasta) return false;
+    }
+
+    // Filtro por jornada laboral
+    if (empleoFilters.jornada && empleo.id_jornada_laboral !== parseInt(empleoFilters.jornada)) {
+      return false;
+    }
+
+    // Filtro por modalidad de trabajo
+    if (empleoFilters.modalidad && empleo.id_modalidad_trabajo !== parseInt(empleoFilters.modalidad)) {
+      return false;
+    }
+
+    // Filtro por área de trabajo
+    if (empleoFilters.area && empleo.id_area_trabajo !== parseInt(empleoFilters.area)) {
+      return false;
+    }
+
+    // Filtro por estado
+    if (empleoFilters.estado && empleo.estado !== empleoFilters.estado) {
+      return false;
+    }
+
+    return true;
   });
 
   // Función para obtener el color del badge según el estado
@@ -658,6 +778,112 @@ const EmpresaDashboard = () => {
                 </Button>
               </div>
             </Card.Header>
+            
+            {/* Filtros de Empleos */}
+            <Card.Body className="border-bottom">
+              <Row className="align-items-end">
+                <Col md={2}>
+                  <Form.Group>
+                    <Form.Label className="small">Fecha Desde</Form.Label>
+                    <Form.Control
+                      type="date"
+                      name="fechaDesde"
+                      value={empleoFilters.fechaDesde}
+                      onChange={handleEmpleoFilterChange}
+                      size="sm"
+                    />
+                  </Form.Group>
+                </Col>
+                <Col md={2}>
+                  <Form.Group>
+                    <Form.Label className="small">Fecha Hasta</Form.Label>
+                    <Form.Control
+                      type="date"
+                      name="fechaHasta"
+                      value={empleoFilters.fechaHasta}
+                      onChange={handleEmpleoFilterChange}
+                      size="sm"
+                    />
+                  </Form.Group>
+                </Col>
+                <Col md={2}>
+                  <Form.Group>
+                    <Form.Label className="small">Jornada</Form.Label>
+                    <Form.Select
+                      name="jornada"
+                      value={empleoFilters.jornada}
+                      onChange={handleEmpleoFilterChange}
+                      size="sm"
+                    >
+                      <option value="">Todas</option>
+                      {CATALOGOS_ESTATICOS.jornadas_laborales.map(jornada => (
+                        <option key={jornada.id} value={jornada.id}>
+                          {jornada.jornada.charAt(0).toUpperCase() + jornada.jornada.slice(1)}
+                        </option>
+                      ))}
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+                <Col md={2}>
+                  <Form.Group>
+                    <Form.Label className="small">Modalidad</Form.Label>
+                    <Form.Select
+                      name="modalidad"
+                      value={empleoFilters.modalidad}
+                      onChange={handleEmpleoFilterChange}
+                      size="sm"
+                    >
+                      <option value="">Todas</option>
+                      {CATALOGOS_ESTATICOS.modalidades_trabajo.map(modalidad => (
+                        <option key={modalidad.id} value={modalidad.id}>
+                          {modalidad.modalidad.charAt(0).toUpperCase() + modalidad.modalidad.slice(1)}
+                        </option>
+                      ))}
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+                <Col md={2}>
+                  <Form.Group>
+                    <Form.Label className="small">Área</Form.Label>
+                    <Form.Select
+                      name="area"
+                      value={empleoFilters.area}
+                      onChange={handleEmpleoFilterChange}
+                      size="sm"
+                    >
+                      <option value="">Todas</option>
+                      {CATALOGOS_ESTATICOS.areas_trabajo.map(area => (
+                        <option key={area.id} value={area.id}>
+                          {area.area_trabajo}
+                        </option>
+                      ))}
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+                <Col md={2}>
+                  <div className="d-flex gap-2">
+                    <Button 
+                      variant="outline-secondary" 
+                      size="sm"
+                      onClick={handleClearEmpleoFilters}
+                      title="Limpiar filtros"
+                    >
+                      <FaFilter />
+                    </Button>
+                  </div>
+                </Col>
+              </Row>
+              {(Object.values(empleoFilters).some(value => value !== '') || empleosFiltrados.length !== empleos.length) && (
+                <Row className="mt-2">
+                  <Col>
+                    <small className="text-muted">
+                      Mostrando {empleosFiltrados.length} de {empleos.length} empleos
+                    </small>
+                  </Col>
+                </Row>
+              )}
+            </Card.Body>
+
             <Card.Body>
               {empleos.length === 0 ? (
                 <div className="text-center py-5">
@@ -675,9 +901,12 @@ const EmpresaDashboard = () => {
                   <Table hover>
                     <thead>
                       <tr>
+                        <th>Fecha</th>
                         <th>Puesto</th>
                         <th>Sueldo</th>
                         <th>Área</th>
+                        <th>Jornada</th>
+                        <th>Modalidad</th>
                         <th>Urgente</th>
                         <th>Aplicaciones</th>
                         <th>Estado</th>
@@ -686,19 +915,37 @@ const EmpresaDashboard = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {empleos.map((empleo) => (
+                      {empleosFiltrados.map((empleo) => (
                         <tr key={empleo.id}>
+                          <td>
+                            <small>
+                              <FaCalendarAlt className="me-1" />
+                              {empleo.fecha_publicacion ? new Date(empleo.fecha_publicacion).toLocaleDateString('es-GT', {
+                                year: 'numeric',
+                                month: 'short',
+                                day: 'numeric'
+                              }) : 'N/A'}
+                            </small>
+                          </td>
                           <td className="fw-bold">{empleo.nombre_puesto}</td>
                           <td>Q{empleo.sueldo?.toLocaleString()}</td>
-                          <td>{empleo.area_trabajo}</td>
                           <td>
-                            <Badge bg={empleo.urgente ? 'danger' : 'secondary'}>
-                              {empleo.urgente ? 'Urgente' : 'Normal'}
-                            </Badge>
+                            <small>{empleo.area_trabajo}</small>
                           </td>
                           <td>
+                            <small>{empleo.jornada_laboral}</small>
+                          </td>
+                          <td>
+                            <small>{empleo.modalidad_trabajo}</small>
+                          </td>
+                          <td>
+                          <Badge bg={empleo.urgente === 1 || empleo.urgente === '1' || empleo.urgente === true ? 'danger' : 'secondary'}>
+                            {empleo.urgente === 1 || empleo.urgente === '1' || empleo.urgente === true ? 'Urgente' : 'Normal'}
+                          </Badge>
+                        </td>
+                          <td>
                             <Badge bg="info">
-                              {empleo.total_aplicaciones || 0} aplicaciones
+                              {empleo.total_aplicaciones || 0}
                             </Badge>
                           </td>
                           <td>
@@ -708,34 +955,56 @@ const EmpresaDashboard = () => {
                           </td>
                           <td>
                             <Badge bg={empleo.modificado === 1 || empleo.modificado === '1' ? 'warning' : 'success'}>
-                              {empleo.modificado === 1 || empleo.modificado === '1' ? 'Modificado' : 'Original'}
+                              {empleo.modificado === 1 || empleo.modificado === '1' ? 'Sí' : 'No'}
                             </Badge>
                           </td>
                           <td>
-                            {puedeEditarEmpleo(empleo) ? (
-                              <Button
-                                variant="outline-primary"
-                                size="sm"
-                                onClick={() => handleEditEmpleo(empleo)}
-                                title="Editar empleo"
-                              >
-                                <FaEdit />
-                              </Button>
-                            ) : (
-                              <Button
-                                variant="outline-secondary"
-                                size="sm"
-                                disabled
-                                title="Ya no se puede modificar (empleo ya fue editado)"
-                              >
-                                <FaEdit />
-                              </Button>
-                            )}
+                            <div className="d-flex gap-1">
+                              {puedeEditarEmpleo(empleo) ? (
+                                <Button
+                                  variant="outline-primary"
+                                  size="sm"
+                                  onClick={() => handleEditEmpleo(empleo)}
+                                  title="Editar empleo"
+                                >
+                                  <FaEdit />
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="outline-secondary"
+                                  size="sm"
+                                  disabled
+                                  title="Ya no se puede modificar"
+                                >
+                                  <FaEdit />
+                                </Button>
+                              )}
+                              
+                              {empleo.estado === 'Activo' && empleo.total_aplicaciones > 0 && (
+                                <Button
+                                  variant="outline-danger"
+                                  size="sm"
+                                  onClick={() => handleFinalizarProcesoEmpleo(empleo)}
+                                  title="Finalizar proceso completo"
+                                >
+                                  <FaTimesCircle />
+                                </Button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </Table>
+                  
+                  {empleosFiltrados.length === 0 && empleos.length > 0 && (
+                    <div className="text-center py-5">
+                      <p className="text-muted">No hay empleos que coincidan con los filtros seleccionados</p>
+                      <Button variant="outline-secondary" onClick={handleClearEmpleoFilters}>
+                        Limpiar filtros
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
             </Card.Body>
@@ -875,6 +1144,73 @@ const EmpresaDashboard = () => {
               <>
                 <FaExclamationTriangle className="me-2" />
                 Enviar Reporte
+              </>
+            )}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* Modal de Finalizar Proceso de Empleo */}
+      <Modal show={showFinalizarEmpleoModal} onHide={() => setShowFinalizarEmpleoModal(false)} size="lg">
+        <Modal.Header closeButton>
+          <Modal.Title>
+            <FaTimesCircle className="text-danger me-2" />
+            Finalizar Proceso de Empleo
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {selectedEmpleoFinalizar && (
+            <>
+              <Alert variant="danger" className="mb-3">
+                <h6 className="alert-heading">¡Atención! Esta acción no se puede deshacer</h6>
+                <p className="mb-2">
+                  Estás a punto de finalizar completamente el proceso de selección para:
+                </p>
+                <p className="mb-2">
+                  <strong>Puesto:</strong> {selectedEmpleoFinalizar.nombre_puesto}<br />
+                  <strong>Aplicaciones activas:</strong> {selectedEmpleoFinalizar.total_aplicaciones || 0}
+                </p>
+                <hr />
+                <p className="mb-0">
+                  <strong>Esto significa que:</strong>
+                </p>
+                <ul className="mb-0">
+                  <li>Todas las aplicaciones pendientes se marcarán como "Proceso Finalizado"</li>
+                  <li>Se enviará un correo electrónico automático a todos los aplicantes</li>
+                  <li>El empleo se marcará como finalizado</li>
+                  <li>No se podrán recibir más aplicaciones para este puesto</li>
+                </ul>
+              </Alert>
+              
+              <Alert variant="info">
+                <strong>Mensaje que recibirán los aplicantes:</strong><br />
+                <em>
+                  "Estimado/a aplicante, le informamos que el proceso de selección para el puesto de 
+                  {selectedEmpleoFinalizar.nombre_puesto} ha finalizado. Agradecemos su interés y 
+                  participación en nuestro proceso de selección."
+                </em>
+              </Alert>
+            </>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowFinalizarEmpleoModal(false)}>
+            Cancelar
+          </Button>
+          <Button 
+            variant="danger" 
+            onClick={handleConfirmarFinalizacionEmpleo}
+            disabled={loadingFinalizarEmpleo}
+          >
+            {loadingFinalizarEmpleo ? (
+              <>
+                <Spinner animation="border" size="sm" className="me-2" />
+                Finalizando Proceso...
+              </>
+            ) : (
+              <>
+                <FaTimesCircle className="me-2" />
+                Confirmar Finalización
               </>
             )}
           </Button>
