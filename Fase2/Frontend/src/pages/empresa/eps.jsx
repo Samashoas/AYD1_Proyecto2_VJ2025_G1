@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Container, Row, Col, Card, Button, Table, Badge, Tabs, Tab, Spinner, Alert, Form, InputGroup, Modal } from 'react-bootstrap';
-import { FaSignOutAlt, FaPlus, FaEye, FaDownload, FaSearch, FaFilter, FaStar, FaCheck, FaTimes, FaEdit } from 'react-icons/fa';
+import { FaSignOutAlt, FaPlus, FaEye, FaDownload, FaSearch, FaFilter, FaStar, FaCheck, FaTimes, FaEdit, FaExclamationTriangle } from 'react-icons/fa';
 import { empleosEmpresaApi, aplicacionesEmpresaApi } from '../../services/empresaApi';
 import CVViewer from './CVViewer';
 
@@ -82,7 +82,7 @@ const EmpresaDashboard = () => {
   const [detallesAplicacion, setDetallesAplicacion] = useState(null);
   const [loadingDetalles, setLoadingDetalles] = useState(false);
 
-  // Estados para edición de empleos (basado en PublicarPuesto.jsx)
+  // Estados para edición de empleos
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedEmpleo, setSelectedEmpleo] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -97,6 +97,26 @@ const EmpresaDashboard = () => {
     urgente: false
   });
   const [loadingEdit, setLoadingEdit] = useState(false);
+
+  // Estados para reportar usuario
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [selectedUsuarioReporte, setSelectedUsuarioReporte] = useState(null);
+  const [reportForm, setReportForm] = useState({
+    motivo: '',
+    descripcion: ''
+  });
+  const [loadingReport, setLoadingReport] = useState(false);
+
+  // Motivos de reporte predefinidos
+  const motivosReporte = [
+    'Información falsa en CV',
+    'Comportamiento inapropiado',
+    'No se presenta a entrevistas',
+    'Falta de profesionalismo',
+    'Solicita información sospechosa',
+    'Perfil fraudulento',
+    'Otros'
+  ];
 
   // Cargar datos iniciales
   useEffect(() => {
@@ -233,6 +253,66 @@ const EmpresaDashboard = () => {
     } catch (err) {
       console.error('Error finalizando proceso:', err);
       alert('Error al finalizar el proceso: ' + err.message);
+    }
+  };
+
+  // Función para reportar usuario
+  const handleReportarUsuario = (aplicacion) => {
+    setSelectedUsuarioReporte(aplicacion);
+    setReportForm({
+      motivo: '',
+      descripcion: ''
+    });
+    setShowReportModal(true);
+  };
+
+  // Función para manejar cambios en el formulario de reporte
+  const handleReportFormChange = (e) => {
+    const { name, value } = e.target;
+    setReportForm(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  // Función para enviar reporte
+  const handleEnviarReporte = async () => {
+    if (!reportForm.motivo.trim()) {
+      alert('Por favor selecciona un motivo para el reporte');
+      return;
+    }
+
+    if (!reportForm.descripcion.trim()) {
+      alert('Por favor proporciona una descripción del problema');
+      return;
+    }
+
+    try {
+      setLoadingReport(true);
+      
+      const token = localStorage.getItem('empresa_token');
+      
+      const reporteData = {
+        usuario_reportado_id: selectedUsuarioReporte.usuario_id,
+        motivo: reportForm.motivo,
+        descripcion: reportForm.descripcion,
+        aplicacion_id: selectedUsuarioReporte.id // Para referencia
+      };
+
+      console.log('Enviando reporte:', reporteData);
+      
+      // Llamada a la API para reportar usuario
+      await aplicacionesEmpresaApi.reportarUsuario(token, reporteData);
+      
+      setShowReportModal(false);
+      setSelectedUsuarioReporte(null);
+      alert('Reporte enviado exitosamente. El equipo de administración revisará el caso.');
+      
+    } catch (err) {
+      console.error('Error enviando reporte:', err);
+      alert('Error al enviar el reporte: ' + err.message);
+    } finally {
+      setLoadingReport(false);
     }
   };
 
@@ -509,6 +589,14 @@ const EmpresaDashboard = () => {
                             >
                               <FaDownload />
                             </Button>
+                            <Button
+                              variant="outline-danger"
+                              size="sm"
+                              onClick={() => handleReportarUsuario(aplicacion)}
+                              title="Reportar usuario"
+                            >
+                              <FaExclamationTriangle />
+                            </Button>
                             {aplicacion.estado === 'Pendiente' && (
                               <>
                                 <Button
@@ -702,6 +790,93 @@ const EmpresaDashboard = () => {
         <Modal.Footer>
           <Button variant="secondary" onClick={() => setShowDetallesModal(false)}>
             Cerrar
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* Modal de Reporte de Usuario */}
+      <Modal show={showReportModal} onHide={() => setShowReportModal(false)} size="lg">
+        <Modal.Header closeButton>
+          <Modal.Title>
+            <FaExclamationTriangle className="text-danger me-2" />
+            Reportar Usuario
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {selectedUsuarioReporte && (
+            <>
+              <Alert variant="warning" className="mb-3">
+                <strong>Usuario a reportar:</strong> {selectedUsuarioReporte.nombreCompleto}<br />
+                <strong>Puesto aplicado:</strong> {selectedUsuarioReporte.puesto}<br />
+                <small className="text-muted">
+                  Por favor, proporciona información detallada y veraz sobre el problema encontrado.
+                </small>
+              </Alert>
+              
+              <Form>
+                <Form.Group className="mb-3">
+                  <Form.Label>Motivo del Reporte *</Form.Label>
+                  <Form.Select
+                    name="motivo"
+                    value={reportForm.motivo}
+                    onChange={handleReportFormChange}
+                    required
+                  >
+                    <option value="">Seleccionar motivo</option>
+                    {motivosReporte.map((motivo, index) => (
+                      <option key={index} value={motivo}>
+                        {motivo}
+                      </option>
+                    ))}
+                  </Form.Select>
+                </Form.Group>
+
+                <Form.Group className="mb-3">
+                  <Form.Label>Descripción Detallada *</Form.Label>
+                  <Form.Control
+                    as="textarea"
+                    rows={5}
+                    name="descripcion"
+                    value={reportForm.descripcion}
+                    onChange={handleReportFormChange}
+                    placeholder="Describe detalladamente el problema o comportamiento que motivó este reporte. Incluye fechas, situaciones específicas y cualquier evidencia relevante."
+                    required
+                  />
+                  <Form.Text className="text-muted">
+                    Mínimo 20 caracteres. Se específico y objetivo en tu descripción.
+                  </Form.Text>
+                </Form.Group>
+
+                <Alert variant="info" className="mb-0">
+                  <small>
+                    <strong>Nota:</strong> Los reportes falsos o malintencionados pueden resultar en acciones contra tu cuenta. 
+                    Todos los reportes son revisados por nuestro equipo de administración.
+                  </small>
+                </Alert>
+              </Form>
+            </>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowReportModal(false)}>
+            Cancelar
+          </Button>
+          <Button 
+            variant="danger" 
+            onClick={handleEnviarReporte}
+            disabled={loadingReport || !reportForm.motivo || reportForm.descripcion.length < 20}
+          >
+            {loadingReport ? (
+              <>
+                <Spinner animation="border" size="sm" className="me-2" />
+                Enviando Reporte...
+              </>
+            ) : (
+              <>
+                <FaExclamationTriangle className="me-2" />
+                Enviar Reporte
+              </>
+            )}
           </Button>
         </Modal.Footer>
       </Modal>
