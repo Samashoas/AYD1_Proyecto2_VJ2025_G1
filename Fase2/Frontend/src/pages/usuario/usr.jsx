@@ -7,7 +7,7 @@ import {
 import { 
   FaSignOutAlt, FaSearch, FaMapMarkerAlt, FaFilter, FaBuilding, 
   FaMoneyBillWave, FaClock, FaFileUpload, FaCalendarAlt, FaTrash,
-  FaUser, FaExclamationTriangle, FaPrint, FaStar, FaFlag, FaExclamationCircle
+  FaUser, FaExclamationTriangle, FaPrint, FaStar, FaFlag, FaExclamationCircle, FaRegStar, FaEye
 } from 'react-icons/fa';
 import { usuarioApi, empleosUsuarioApi, aplicacionesUsuarioApi } from '../../services/usrApi';
 
@@ -22,6 +22,24 @@ const Usr = () => {
   const [filtroArea, setFiltroArea] = useState('');
   const [activeTab, setActiveTab] = useState('buscar');
   const [aplicacionesExistentes, setAplicacionesExistentes] = useState(new Set());
+  const [filtros, setFiltros] = useState({
+    fecha_desde: '',
+    fecha_hasta: '',
+    jornada_id: '',
+    modalidad_id: '',
+    area_id: '',
+    lugar_trabajo: ''
+  });
+  const [opcionesFiltros, setOpcionesFiltros] = useState({
+    jornadas_laborales: [],
+    modalidades_trabajo: [],
+    areas_trabajo: []
+  });
+  const [mostrarFiltros, setMostrarFiltros] = useState(false);
+  const [showCalificacionesModal, setShowCalificacionesModal] = useState(false);
+  const [calificacionesEmpresa, setCalificacionesEmpresa] = useState(null);
+  const [empresaSeleccionadaCalificaciones, setEmpresaSeleccionadaCalificaciones] = useState(null);
+  const [categoriasReportes, setCategoriasReportes] = useState([]);
 
   // Estados para el modal de aplicación
   const [showModal, setShowModal] = useState(false);
@@ -261,6 +279,10 @@ const Usr = () => {
 
   // Funciones para calificar empresa
   const handleCalificarEmpresa = (aplicacion) => {
+    if (aplicacion.estado !== 'finalista' && aplicacion.estado !== 'Finalizado') {
+      alert('Solo puedes calificar empresas cuando tu aplicación esté como finalista o proceso finalizado');
+      return;
+    }
     setEmpresaACalificar(aplicacion);
     setCalificacion(0);
     setCalificacionHover(0);
@@ -285,6 +307,12 @@ const Usr = () => {
       alert('Calificación enviada exitosamente');
       setShowCalificarModal(false);
       cargarAplicaciones(); // Recargar aplicaciones
+      
+      // Limpiar formulario
+      setCalificacion(0);
+      setComentarioCalificacion('');
+      setEmpresaACalificar(null);
+      
     } catch (err) {
       alert('Error al enviar calificación: ' + err.message);
     } finally {
@@ -294,6 +322,10 @@ const Usr = () => {
 
   // Funciones para reportar empresa
   const handleReportarEmpresa = (aplicacion) => {
+    if (aplicacion.estado !== 'Finalizado') {
+      alert('Solo puedes reportar empresas cuando tu proceso de selección haya finalizado');
+      return;
+    }
     setEmpresaAReportar(aplicacion);
     setCategoriaReporte('');
     setDescripcionReporte('');
@@ -317,6 +349,12 @@ const Usr = () => {
       alert('Reporte enviado exitosamente. Será revisado por nuestro equipo.');
       setShowReportarModal(false);
       cargarAplicaciones(); // Recargar aplicaciones
+      
+      // Limpiar formulario
+      setCategoriaReporte('');
+      setDescripcionReporte('');
+      setEmpresaAReportar(null);
+      
     } catch (err) {
       alert('Error al enviar reporte: ' + err.message);
     } finally {
@@ -350,7 +388,7 @@ const Usr = () => {
                             trabajo.nombre_puesto.toLowerCase().includes(busqueda.toLowerCase()) ||
                             trabajo.empresa.toLowerCase().includes(busqueda.toLowerCase());
       
-      const ubicacionEmpresa = trabajo.empresa_ubicacion || trabajo.ubicacion || '';
+      const ubicacionEmpresa = trabajo.ubicacion || trabajo.direccion || '';
       const coincideUbicacion = filtroUbicacion === '' || 
                               ubicacionEmpresa.toLowerCase().includes(filtroUbicacion.toLowerCase());
       
@@ -377,10 +415,10 @@ const Usr = () => {
     }
   }, [activeTab]);
 
-  const cargarEmpleos = async () => {
+  const cargarEmpleos = async (filtrosAplicados = {}) => {
     try {
       setCargando(true);
-      const response = await usuarioApi.obtenerEmpleos();
+      const response = await usuarioApi.obtenerEmpleos(filtrosAplicados);
       setTrabajos(response.empleos || []);
     } catch (err) {
       setError(err.message);
@@ -388,6 +426,47 @@ const Usr = () => {
     } finally {
       setCargando(false);
     }
+  };
+
+  const cargarOpcionesFiltros = async () => {
+    try {
+      const response = await usuarioApi.obtenerFiltrosEmpleos();
+      setOpcionesFiltros(response);
+    } catch (err) {
+      console.error("Error al cargar opciones de filtros:", err);
+    }
+  };
+
+  const cargarCategoriasReportes = async () => {
+    try {
+      const response = await usuarioApi.obtenerCategoriasReportesEmpresas();
+      setCategoriasReportes(response.categorias || []);
+    } catch (err) {
+      console.error("Error al cargar categorías de reportes:", err);
+    }
+  };
+  
+  const handleVerCalificacionesEmpresa = async (empresaId, nombreEmpresa) => {
+    try {
+      const response = await usuarioApi.verCalificacionesEmpresa(empresaId);
+      setCalificacionesEmpresa(response);
+      setEmpresaSeleccionadaCalificaciones({ id: empresaId, nombre: nombreEmpresa });
+      setShowCalificacionesModal(true);
+    } catch (err) {
+      alert('Error al cargar calificaciones: ' + err.message);
+    }
+  };
+
+  const renderizarEstrellas = (calificacion, tamaño = 'sm') => {
+    const estrellas = [];
+    for (let i = 1; i <= 5; i++) {
+      if (i <= calificacion) {
+        estrellas.push(<FaStar key={i} className={`text-warning me-1 ${tamaño === 'lg' ? 'fs-5' : ''}`} />);
+      } else {
+        estrellas.push(<FaRegStar key={i} className={`text-muted me-1 ${tamaño === 'lg' ? 'fs-5' : ''}`} />);
+      }
+    }
+    return estrellas;
   };
 
   const cargarAreas = async () => {
@@ -711,7 +790,7 @@ const Usr = () => {
                           </p>
                           <p className="text-muted mb-1">
                             <FaMapMarkerAlt className="me-2" />
-                            {trabajo.empresa_ubicacion || trabajo.ubicacion}
+                            {trabajo.empresa_ubicacion || trabajo.direccion}
                           </p>
                           <p className="text-success fw-bold mb-2">
                             <FaMoneyBillWave className="me-2" />
@@ -1258,6 +1337,96 @@ const Usr = () => {
           cursor: pointer;
         }
       `}</style>
+      <Modal show={showCalificacionesModal} onHide={() => setShowCalificacionesModal(false)} size="lg">
+        <Modal.Header closeButton>
+          <Modal.Title>
+            Calificaciones de {empresaSeleccionadaCalificaciones?.nombre}
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {calificacionesEmpresa ? (
+            <>
+              <div className="mb-4">
+                <div className="text-center p-3 bg-light rounded">
+                  <h4>Calificación Promedio</h4>
+                  <div className="d-flex justify-content-center align-items-center mb-2">
+                    {renderizarEstrellas(Math.round(calificacionesEmpresa.estadisticas.promedio_calificacion), 'lg')}
+                    <span className="ms-2 fs-4 fw-bold">
+                      {calificacionesEmpresa.estadisticas.promedio_calificacion}/5
+                    </span>
+                  </div>
+                  <p className="text-muted">
+                    Basado en {calificacionesEmpresa.estadisticas.total_calificaciones} calificación(es)
+                  </p>
+                </div>
+              </div>
+              
+              {calificacionesEmpresa.estadisticas.total_calificaciones > 0 && (
+                <div className="mb-4">
+                  <h6>Distribución de Calificaciones</h6>
+                  <div className="small">
+                    {[5, 4, 3, 2, 1, 0].map(estrella => {
+                      const count = calificacionesEmpresa.estadisticas.distribucion[`${estrella}_estrella${estrella === 1 ? '' : 's'}`];
+                      const porcentaje = calificacionesEmpresa.estadisticas.total_calificaciones > 0 
+                        ? (count / calificacionesEmpresa.estadisticas.total_calificaciones * 100).toFixed(1) 
+                        : 0;
+                      return (
+                        <div key={estrella} className="d-flex align-items-center mb-1">
+                          <span className="me-2">{estrella}</span>
+                          {renderizarEstrellas(estrella)}
+                          <div className="flex-grow-1 mx-2">
+                            <div className="progress" style={{ height: '6px' }}>
+                              <div 
+                                className="progress-bar bg-warning" 
+                                style={{ width: `${porcentaje}%` }}
+                              ></div>
+                            </div>
+                          </div>
+                          <span className="text-muted small">{count} ({porcentaje}%)</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              
+              <div>
+                <h6>Comentarios de Usuarios</h6>
+                {calificacionesEmpresa.calificaciones.length > 0 ? (
+                  <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
+                    {calificacionesEmpresa.calificaciones.map((cal, index) => (
+                      <div key={cal.id} className="border-bottom pb-3 mb-3">
+                        <div className="d-flex justify-content-between align-items-start mb-2">
+                          <div>
+                            <strong>{cal.nombre_usuario}</strong>
+                            <div>{renderizarEstrellas(cal.calificacion)}</div>
+                          </div>
+                          <small className="text-muted">
+                            Puesto: {cal.puesto}
+                          </small>
+                        </div>
+                        {cal.comentario && (
+                          <p className="text-muted mb-1">{cal.comentario}</p>
+                        )}
+                        <small className="text-muted">
+                          Fecha de aplicación: {cal.fecha_aplicacion}
+                        </small>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted">No hay comentarios disponibles.</p>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="text-center py-4">
+              <Spinner animation="border" />
+              <p className="mt-2">Cargando calificaciones...</p>
+            </div>
+          )}
+        </Modal.Body>
+      </Modal>
     </Container>
   );
 };

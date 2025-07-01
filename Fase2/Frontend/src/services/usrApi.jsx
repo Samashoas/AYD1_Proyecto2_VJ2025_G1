@@ -161,6 +161,71 @@ export const empleosUsuarioApi = {
       headers: getAuthHeaders()
     });
     return handleResponse(response);
+  },
+
+  // Obtener todos los empleos disponibles con filtros
+  obtenerEmpleos: async (filtros = {}) => {
+    const queryParams = new URLSearchParams();
+    
+    // Agregar filtros si existen
+    if (filtros.fecha_desde) queryParams.append('fecha_desde', filtros.fecha_desde);
+    if (filtros.fecha_hasta) queryParams.append('fecha_hasta', filtros.fecha_hasta);
+    if (filtros.jornada_id) queryParams.append('jornada_id', filtros.jornada_id);
+    if (filtros.modalidad_id) queryParams.append('modalidad_id', filtros.modalidad_id);
+    if (filtros.area_id) queryParams.append('area_id', filtros.area_id);
+    if (filtros.lugar_trabajo) queryParams.append('lugar_trabajo', filtros.lugar_trabajo);
+    
+    const url = `${API_BASE_URL}/usuario/empleos${queryParams.toString() ? '?' + queryParams.toString() : ''}`;
+    
+    const response = await fetch(url, {
+      headers: getAuthHeaders()
+    });
+    return handleResponse(response);
+  },
+
+  // Obtener opciones para filtros
+  obtenerFiltrosEmpleos: async () => {
+    const response = await fetch(`${API_BASE_URL}/usuario/filtros-empleos`, {
+      headers: getAuthHeaders()
+    });
+    return handleResponse(response);
+  },
+
+  // ...existing code...
+
+  verificarAplicacionExistente: async (empleoId) => {
+    const response = await fetch(`${API_BASE_URL}/usuario/empleo/${empleoId}/verificar-aplicacion`, {
+      headers: getAuthHeaders()
+    });
+    return handleResponse(response);
+  },
+
+  // Calificar empresa
+  calificarEmpresa: async (datosCalificacion) => {
+    const response = await fetch(`${API_BASE_URL}/usuario/calificar-empresa`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(datosCalificacion)
+    });
+    return handleResponse(response);
+  },
+
+  // Ver calificaciones de una empresa
+  verCalificacionesEmpresa: async (empresaId) => {
+    const response = await fetch(`${API_BASE_URL}/usuario/empresa/${empresaId}/calificaciones`, {
+      headers: getAuthHeaders()
+    });
+    return handleResponse(response);
+  },
+
+  // Reportar empresa
+  reportarEmpresa: async (datosReporte) => {
+    const response = await fetch(`${API_BASE_URL}/usuario/reportar-empresa`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(datosReporte)
+    });
+    return handleResponse(response);
   }
 };
 
