@@ -403,8 +403,8 @@ const Perfil = () => {
                                 disabled={!editando}
                               >
                                 <option value="">Seleccionar...</option>
-                                <option value="masculino">Masculino</option>
-                                <option value="femenino">Femenino</option>
+                                <option value="hombre">hombre</option>
+                                <option value="mujer">mujer</option>
                                 <option value="otro">Otro</option>
                               </Form.Select>
                             </Form.Group>

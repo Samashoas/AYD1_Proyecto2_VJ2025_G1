@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Container, Row, Col, Card, Form, Button, Alert, Spinner, Badge } from 'react-bootstrap';
-import { ArrowLeft, Plus, Building, Cash, FileEarmarkText, InfoCircle } from 'react-bootstrap-icons';
+import { Container, Row, Col, Card, Form, Button, Alert, Spinner, Badge, ToggleButton, ToggleButtonGroup } from 'react-bootstrap';
+import { ArrowLeft, Plus, Building, Cash, FileEarmarkText, InfoCircle, ExclamationTriangle } from 'react-bootstrap-icons';
 import { empleosEmpresaApi } from '../../services/empresaApi';
 
 // Mapeo estático basado en los inserts de la base de datos
@@ -11,7 +11,7 @@ const CATALOGOS_ESTATICOS = {
     { id: 2, contrato: 'temporal' }
   ],
   jornadas_laborales: [
-    { id: 1, jornada: 'tiempo completo' }, // CORREGIDO: era 'timpo completo'
+    { id: 1, jornada: 'tiempo completo' },
     { id: 2, jornada: 'medio tiempo' }
   ],
   modalidades_trabajo: [
@@ -72,7 +72,8 @@ const PublicarPuesto = () => {
     id_jornada_laboral: '',
     id_modalidad_trabajo: '',
     id_area_trabajo: '',
-    requerimientos: []
+    requerimientos: [],
+    urgente: false
   });
   
   // Estados de control
@@ -102,29 +103,35 @@ const PublicarPuesto = () => {
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
   
-  if (type === 'checkbox') {
-    const numValue = parseInt(value);
-    
-    console.log('Checkbox cambio:', {
-      name,
-      value,
-      numValue,
-      checked,
-      requerimientosActuales: formData.requerimientos
-    });
-    
-    setFormData(prev => {
-      const nuevosRequerimientos = checked 
-        ? [...prev.requerimientos, numValue]
-        : prev.requerimientos.filter(req => req !== numValue);
+    if (type === 'checkbox') {
+      const numValue = parseInt(value);
       
-      console.log('Nuevos requerimientos:', nuevosRequerimientos);
-      
-      return {
-        ...prev,
-        requerimientos: nuevosRequerimientos
-      };
+      console.log('Checkbox cambio:', {
+        name,
+        value,
+        numValue,
+        checked,
+        requerimientosActuales: formData.requerimientos
       });
+      
+      setFormData(prev => {
+        const nuevosRequerimientos = checked 
+          ? [...prev.requerimientos, numValue]
+          : prev.requerimientos.filter(req => req !== numValue);
+        
+        console.log('Nuevos requerimientos:', nuevosRequerimientos);
+        
+        return {
+          ...prev,
+          requerimientos: nuevosRequerimientos
+        };
+      });
+    } else if (name === 'urgente') {
+      // Manejar el toggle de urgente
+      setFormData(prev => ({
+        ...prev,
+        urgente: !prev.urgente
+      }));
     } else {
       setFormData(prev => ({
         ...prev,
@@ -172,7 +179,6 @@ const PublicarPuesto = () => {
       newErrors.id_area_trabajo = 'Seleccione un área de trabajo';
     }
     
-    // CORRECCIÓN: Validación mejorada de requerimientos
     if (!Array.isArray(formData.requerimientos) || formData.requerimientos.length === 0) {
       newErrors.requerimientos = 'Debe seleccionar al menos un requerimiento';
     }
@@ -207,7 +213,8 @@ const PublicarPuesto = () => {
         id_jornada_laboral: parseInt(formData.id_jornada_laboral),
         id_modalidad_trabajo: parseInt(formData.id_modalidad_trabajo),
         id_area_trabajo: parseInt(formData.id_area_trabajo),
-        requerimientos: formData.requerimientos
+        requerimientos: formData.requerimientos,
+        urgente: formData.urgente
       };
       
       console.log('Datos a enviar:', dataToSend);
@@ -374,6 +381,44 @@ const PublicarPuesto = () => {
                       <Form.Control.Feedback type="invalid">
                         {errors.id_area_trabajo}
                       </Form.Control.Feedback>
+                    </Form.Group>
+                  </Col>
+
+                  <Col md={6}>
+                    <Form.Group className="mb-3">
+                      <Form.Label>
+                        <ExclamationTriangle className="me-2 text-warning" />
+                        <strong>¿Es una vacante urgente? *</strong>
+                      </Form.Label>
+                      <div>
+                        <ToggleButtonGroup
+                          type="radio"
+                          name="urgente"
+                          value={formData.urgente}
+                          onChange={(val) => setFormData(prev => ({ ...prev, urgente: val }))}
+                          className="w-100"
+                        >
+                          <ToggleButton
+                            id="urgente-si"
+                            value={true}
+                            variant={formData.urgente ? 'warning' : 'outline-secondary'}
+                            className="me-2"
+                          >
+                            Sí
+                          </ToggleButton>
+                          <ToggleButton
+                            id="urgente-no"
+                            value={false}
+                            variant={!formData.urgente ? 'secondary' : 'outline-secondary'}
+                          >
+                            No
+                          </ToggleButton>
+                        </ToggleButtonGroup>
+                      </div>
+                      <Form.Text className="text-muted">
+                        <InfoCircle className="me-1" />
+                        Las vacantes urgentes tendrán mayor visibilidad en la plataforma
+                      </Form.Text>
                     </Form.Group>
                   </Col>
                 </Row>
