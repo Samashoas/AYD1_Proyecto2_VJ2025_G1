@@ -9,16 +9,27 @@ from sqlalchemy import func
 from datetime import datetime, timedelta
 from sqlalchemy.exc import IntegrityError
 from flask_mail import Mail, Message
+from dotenv import load_dotenv
+import os
 import hashlib  
 import secrets  
 import base64   
 
+load_dotenv()
+
 # No cambiar, se mandará a un .env cuando terminemos el proyecto
-DB_USER = 'admin'
-DB_PASSWORD = 'AYD1_G1_Proyecto2F2'
-DB_HOST = "techtrabajog1.c3o2y2yem9vz.us-east-2.rds.amazonaws.com"
-DB_PORT = '3306'
-DB_NAME = 'TechTrabajo'
+# DB_USER = 'admin'
+# DB_PASSWORD = 'AYD1_G1_Proyecto2F2'
+# DB_HOST = "techtrabajog1.c3o2y2yem9vz.us-east-2.rds.amazonaws.com"
+# DB_PORT = '3306'
+# DB_NAME = 'TechTrabajo'
+
+# Variables de Entorno - 1
+DB_USER = os.getenv('DB_USER')
+DB_PASSWORD = os.getenv('DB_PASSWORD')
+DB_HOST = os.getenv('DB_HOST')
+DB_PORT = os.getenv('DB_PORT')
+DB_NAME = os.getenv('DB_NAME')
 
 engine = create_engine(f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}")
 
@@ -506,9 +517,14 @@ def login_empresa():
 admin_temp_tokens = {}
 
 # Configuración del administrador
-ADMIN_EMAIL = "admin@gmail.com"
-ADMIN_PASSWORD = "Contra01"
-ADMIN_FILE_PASSWORD = "ContraSegura123"
+# ADMIN_EMAIL = "admin@gmail.com"
+# ADMIN_PASSWORD = "Contra01"
+# ADMIN_FILE_PASSWORD = "ContraSegura123"
+
+# Variables de Entorno - 2
+ADMIN_EMAIL = os.getenv('ADMIN_EMAIL')
+ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD')
+ADMIN_FILE_PASSWORD = os.getenv('ADMIN_FILE_PASSWORD')
 
 # Función de encriptación simple
 def encrypt_password(password):

@@ -1,0 +1,21 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: backend-container
+    restart: always
+    volumes:
+      - ./backend/:/app/
+    ports:
+      - "5000:5000"
+    environment:
+      - DB_USER=admin
+      - DB_PASSWORD=AYD1_G1_Proyecto2F2
+      - DB_HOST=techtrabajog1.c3o2y2yem9vz.us-east-2.rds.amazonaws.com
+      - DB_PORT=3306
+      - DB_NAME=TechTrabajo
+      - ADMIN_EMAIL=admin@gmail.com
+      - ADMIN_PASSWORD=Contra01
+      - ADMIN_FILE_PASSWORD=ContraSegura123
+    command: python main.py
