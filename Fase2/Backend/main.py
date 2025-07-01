@@ -4580,23 +4580,19 @@ def obtener_categorias_reportes_empresas(usuario_data):
         cursor = conn.cursor()
         
         try:
-            cursor.execute("""
-                SELECT id, categoria 
-                FROM CATEGORIAS_REPORTES_EMPRESAS 
-                ORDER BY categoria ASC
-            """)
-            
+            cursor.execute("SELECT id, categoria FROM CATEGORIAS_REPORTES_EMPRESAS ORDER BY categoria")
             categorias_raw = cursor.fetchall()
             
             categorias_list = []
             for categoria in categorias_raw:
                 categorias_list.append({
                     'id': categoria[0],
-                    'nombre': categoria[1]
+                    'categoria': categoria[1]
                 })
             
             return jsonify({
-                'message': 'Categorías de reportes obtenidas exitosamente',
+                'message': 'Categorías obtenidas exitosamente',
+                'total_categorias': len(categorias_list),
                 'categorias': categorias_list
             }), 200
             
@@ -4606,7 +4602,7 @@ def obtener_categorias_reportes_empresas(usuario_data):
             
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
-
+    
 @app.route('/api/empresa/empleo/<int:empleo_id>/modificar', methods=['PUT'])
 @empresa_required
 def modificar_empleo(empresa_data, empleo_id):
