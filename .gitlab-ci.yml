@@ -11,7 +11,7 @@ build:python-app:
     - if [ "$(docker ps -q)" ]; then docker stop $(docker ps -aq); fi
     - docker system prune -a -f
     - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USER" --password-stdin
-    - docker build -t "$DOCKER_USER/ayd1-python-cicd" ./Fase2/Backend
+    - docker build -t "$DOCKER_USER/ayd1_p2_backend" ./Fase2/Backend
     - docker push "$DOCKER_USER/ayd1_p2_backend"
     - echo "---------------FINAL DE COMPILACIÓN BACKEND PYTHON--------------------"
   tags:
