@@ -18,6 +18,7 @@ build:python-app:
     - CICD_G1
   only:
     refs:
+      - main
       - Develop
 
 # -----------------TEST--------------------
@@ -31,6 +32,7 @@ test:example:
     - CICD_G1
   only:
     refs:
+      - main
       - Develop
 
 # -----------------DEPLOY--------------------
