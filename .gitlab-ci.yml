@@ -43,16 +43,7 @@ deploy:python-app:
     - docker container prune -f
     - docker pull "$DOCKER_USER/ayd1_p2_backend:latest"
     - if [ "$(docker ps -aq -f name=^ayd1_p2_backend$)" ]; then docker stop ayd1_p2_backend && docker rm ayd1_p2_backend; fi
-    - docker run -d --name ayd1_p2_backend --restart unless-stopped -p 5000:5000 \
-        -e DB_USER=admin \
-        -e DB_PASSWORD=$DB_PASSWORD \
-        -e DB_HOST=techtrabajog1.c3o2y2yem9vz.us-east-2.rds.amazonaws.com \
-        -e DB_PORT=3306 \
-        -e DB_NAME=TechTrabajo \
-        -e ADMIN_EMAIL=admin@gmail.com \
-        -e ADMIN_PASSWORD=Contra01 \
-        -e ADMIN_FILE_PASSWORD=ContraSegura123 \
-        "$DOCKER_USER/ayd1_p2_backend:latest"
+    - docker run -d --name ayd1_p2_backend --restart unless-stopped -p 5000:5000 -e DB_USER=admin -e DB_PASSWORD=$DB_PASSWORD -e DB_HOST=techtrabajog1.c3o2y2yem9vz.us-east-2.rds.amazonaws.com -e DB_PORT=3306 -e DB_NAME=TechTrabajo -e ADMIN_EMAIL=admin@gmail.com -e ADMIN_PASSWORD=Contra01 -e ADMIN_FILE_PASSWORD=ContraSegura123 "$DOCKER_USER/ayd1_p2_backend:latest"
     - echo "---------------FINAL DE DEPLOY--------------------"
   tags:
     - CICD_G1
