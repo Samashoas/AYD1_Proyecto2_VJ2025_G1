@@ -281,7 +281,7 @@ const Usr = () => {
   // Funciones para calificar empresa
   const handleCalificarEmpresa = (aplicacion) => {
     if (aplicacion.estado !== 'finalista' && aplicacion.estado !== 'Finalizado') {
-      alert('Solo puedes calificar empresas cuando tu aplicación esté como finalista o proceso finalizado');
+      alert('Solo puedes calificar empresas cuando tu aplicación esté como "finalista" o "Finalizado"');
       return;
     }
     setEmpresaACalificar(aplicacion);
@@ -323,8 +323,8 @@ const Usr = () => {
 
   // Funciones para reportar empresa
   const handleReportarEmpresa = (aplicacion) => {
-    if (aplicacion.estado !== 'Finalizado') {
-      alert('Solo puedes reportar empresas cuando tu proceso de selección haya finalizado');
+    if (aplicacion.estado !== 'finalista' && aplicacion.estado !== 'Finalizado') {
+      alert('Solo puedes reportar empresas cuando tu aplicación esté como "finalista" o "Finalizado"');
       return;
     }
     setEmpresaAReportar(aplicacion);
@@ -339,8 +339,8 @@ const Usr = () => {
       return;
     }
 
-    if (descripcionReporte.trim().length < 10) {
-      alert('La descripción debe tener al menos 10 caracteres');
+    if (descripcionReporte.trim().length < 20) {
+      alert('La descripción debe tener al menos 20 caracteres');
       return;
     }
 
@@ -937,26 +937,41 @@ const Usr = () => {
                             </Button>
                           )}
                           
-                          {/* Botón para calificar empresa */}
-                          <Button
-                            variant="outline-warning"
-                            size="sm"
-                            onClick={() => handleCalificarEmpresa(aplicacion)}
-                            title="Calificar empresa"
-                          >
-                            <FaStar className="me-1" />
-                            Calificar
-                          </Button>
+                          {/* Botón para calificar empresa - Solo para finalista y Finalizado */}
+                          {(aplicacion.estado === 'finalista' || aplicacion.estado === 'Finalizado') && (
+                            <Button
+                              variant="outline-warning"
+                              size="sm"
+                              onClick={() => handleCalificarEmpresa(aplicacion)}
+                              title="Calificar empresa"
+                            >
+                              <FaStar className="me-1" />
+                              Calificar
+                            </Button>
+                          )}
 
-                          {/* Botón para reportar empresa */}
+                          {/* Botón para reportar empresa - Solo para finalista y Finalizado */}
+                          {(aplicacion.estado === 'finalista' || aplicacion.estado === 'Finalizado') && (
+                            <Button
+                              variant="outline-secondary"
+                              size="sm"
+                              onClick={() => handleReportarEmpresa(aplicacion)}
+                              title="Reportar empresa"
+                            >
+                              <FaFlag className="me-1" />
+                              Reportar
+                            </Button>
+                          )}
+
+                          {/* Botón para ver calificaciones */}
                           <Button
-                            variant="outline-secondary"
+                            variant="outline-info"
                             size="sm"
-                            onClick={() => handleReportarEmpresa(aplicacion)}
-                            title="Reportar empresa"
+                            onClick={() => handleVerCalificacionesEmpresa(aplicacion.empresa_id, aplicacion.empresa)}
+                            title="Ver calificaciones de la empresa"
                           >
-                            <FaFlag className="me-1" />
-                            Reportar
+                            <FaEye className="me-1" />
+                            Ver Calificaciones
                           </Button>
                         </div>
                       </td>
