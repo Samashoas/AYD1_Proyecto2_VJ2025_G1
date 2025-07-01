@@ -7,12 +7,9 @@ import {
 import { 
   FaSignOutAlt, FaSearch, FaMapMarkerAlt, FaFilter, FaBuilding, 
   FaMoneyBillWave, FaClock, FaFileUpload, FaCalendarAlt, FaTrash,
-  FaUser 
+  FaUser, FaExclamationTriangle, FaPrint, FaStar, FaFlag, FaExclamationCircle
 } from 'react-icons/fa';
 import { usuarioApi, empleosUsuarioApi, aplicacionesUsuarioApi } from '../../services/usrApi';
-
-
-// tenemos que realizar lo de editar perfil, que aparezca un boton que diga perfil y que pueda editar su perfil
 
 const Usr = () => {
   const navigate = useNavigate();
@@ -41,6 +38,19 @@ const Usr = () => {
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [aplicacionAEliminar, setAplicacionAEliminar] = useState(null);
 
+  // Estados para calificación y reporte
+  const [showCalificarModal, setShowCalificarModal] = useState(false);
+  const [showReportarModal, setShowReportarModal] = useState(false);
+  const [empresaACalificar, setEmpresaACalificar] = useState(null);
+  const [empresaAReportar, setEmpresaAReportar] = useState(null);
+  const [calificacion, setCalificacion] = useState(0);
+  const [calificacionHover, setCalificacionHover] = useState(0);
+  const [comentarioCalificacion, setComentarioCalificacion] = useState('');
+  const [categoriaReporte, setCategoriaReporte] = useState('');
+  const [descripcionReporte, setDescripcionReporte] = useState('');
+  const [enviandoCalificacion, setEnviandoCalificacion] = useState(false);
+  const [enviandoReporte, setEnviandoReporte] = useState(false);
+
   // Función para cerrar sesión
   const handleLogout = () => {
     localStorage.removeItem('usuario_token');
@@ -57,17 +67,302 @@ const Usr = () => {
     'cancelado': { text: 'Cancelado', variant: 'secondary' }
   };
 
-  // Filtros combinados
-  const trabajosFiltrados = trabajos.filter(trabajo => {
-  const coincideBusqueda = busqueda === '' || 
-                          trabajo.nombre_puesto.toLowerCase().includes(busqueda.toLowerCase()) ||
-                          trabajo.empresa.toLowerCase().includes(busqueda.toLowerCase());
-  const coincideUbicacion = filtroUbicacion === '' || 
-                          trabajo.ubicacion?.toLowerCase().includes(filtroUbicacion.toLowerCase());
-  const coincideArea = filtroArea === '' || filtroArea === 'todas' ||
-                      trabajo.area_trabajo === areas.find(a => a.id == filtroArea)?.nombre;
-  return coincideBusqueda && coincideUbicacion && coincideArea;
-});
+  // Categorías de reporte
+  const categoriasReporte = {
+    'incumplimiento_contrato': 'Incumplimiento de contrato',
+    'violacion_derechos': 'Violación de derechos laborales',
+    'discriminacion': 'Discriminación (género, edad, etc.)',
+    'acoso_laboral': 'Acoso laboral o mobbing',
+    'condiciones_inseguras': 'Condiciones de trabajo inseguras',
+    'salario_impago': 'Salario no pagado o retrasos',
+    'horas_extras_forzadas': 'Horas extras forzadas sin pago',
+    'falta_prestaciones': 'Falta de prestaciones legales',
+    'despido_injustificado': 'Despido injustificado',
+    'engano_oferta': 'Engaño en la oferta laboral',
+    'ambiente_toxico': 'Ambiente laboral tóxico',
+    'otros': 'Otros motivos'
+  };
+
+  // Función para imprimir postulación en PDF
+  const handleImprimirPDF = () => {
+    if (!trabajoSeleccionado) return;
+
+    const ventanaImpresion = window.open('', '_blank');
+    
+    const contenidoHTML = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Postulación - ${trabajoSeleccionado.nombre_puesto}</title>
+        <meta charset="utf-8">
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            line-height: 1.6;
+            color: #333;
+          }
+          .header {
+            text-align: center;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+          }
+          .header h1 {
+            color: #3498db;
+            margin: 0;
+            font-size: 24px;
+          }
+          .header p {
+            margin: 5px 0;
+            color: #666;
+          }
+          .seccion {
+            margin-bottom: 25px;
+          }
+          .seccion h2 {
+            color: #2c3e50;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 5px;
+            font-size: 18px;
+          }
+          .info-item {
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+          }
+          .info-label {
+            font-weight: bold;
+            width: 150px;
+            color: #2c3e50;
+          }
+          .info-value {
+            flex: 1;
+          }
+          .descripcion {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-left: 4px solid #3498db;
+            margin: 10px 0;
+          }
+          .requerimientos ul {
+            margin: 10px 0;
+            padding-left: 20px;
+          }
+          .requerimientos li {
+            margin-bottom: 5px;
+          }
+          .badge-urgente {
+            background-color: #f39c12;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: bold;
+            display: inline-block;
+            margin-left: 10px;
+          }
+          .footer {
+            margin-top: 40px;
+            text-align: center;
+            color: #666;
+            border-top: 1px solid #eee;
+            padding-top: 15px;
+            font-size: 12px;
+          }
+          @media print {
+            body {
+              margin: 0;
+            }
+            .no-print {
+              display: none;
+            }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>${trabajoSeleccionado.nombre_puesto}</h1>
+          ${trabajoSeleccionado.urgente ? '<span class="badge-urgente">⚠️ VACANTE URGENTE</span>' : ''}
+          <p>Detalles de la postulación laboral</p>
+          <p>Fecha de consulta: ${new Date().toLocaleDateString('es-GT')}</p>
+        </div>
+
+        <div class="seccion">
+          <h2>Información de la Empresa</h2>
+          <div class="info-item">
+            <span class="info-label">Empresa:</span>
+            <span class="info-value">${trabajoSeleccionado.empresa?.nombre || trabajoSeleccionado.empresa}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Ubicación:</span>
+            <span class="info-value">${trabajoSeleccionado.empresa?.ubicacion || trabajoSeleccionado.ubicacion}</span>
+          </div>
+        </div>
+
+        <div class="seccion">
+          <h2>Detalles del Puesto</h2>
+          <div class="info-item">
+            <span class="info-label">Salario:</span>
+            <span class="info-value">${formatearSalario(trabajoSeleccionado.oferta?.sueldo_mensual || trabajoSeleccionado.sueldo)}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Tipo de Contrato:</span>
+            <span class="info-value">${trabajoSeleccionado.oferta?.tipo_contrato || trabajoSeleccionado.tipo_contrato}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Jornada Laboral:</span>
+            <span class="info-value">${trabajoSeleccionado.oferta?.jornada_laboral || trabajoSeleccionado.jornada_laboral}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Modalidad:</span>
+            <span class="info-value">${trabajoSeleccionado.oferta?.modalidad_trabajo || trabajoSeleccionado.modalidad_trabajo}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Área de Trabajo:</span>
+            <span class="info-value">${trabajoSeleccionado.oferta?.area_trabajo || trabajoSeleccionado.area_trabajo}</span>
+          </div>
+        </div>
+
+        <div class="seccion">
+          <h2>Descripción del Puesto</h2>
+          <div class="descripcion">
+            ${trabajoSeleccionado.oferta?.descripcion_extendida || trabajoSeleccionado.descripcion || 'No disponible'}
+          </div>
+        </div>
+
+        ${trabajoSeleccionado.requerimientos_empresa && trabajoSeleccionado.requerimientos_empresa.length > 0 ? `
+        <div class="seccion requerimientos">
+          <h2>Requerimientos del Puesto</h2>
+          <ul>
+            ${trabajoSeleccionado.requerimientos_empresa.map(req => `<li>${req.descripcion}</li>`).join('')}
+          </ul>
+        </div>
+        ` : ''}
+
+        <div class="footer">
+          <p>Documento generado desde la plataforma de búsqueda de empleos</p>
+          <p>Para más información, contacta directamente con la empresa</p>
+        </div>
+      </body>
+      </html>
+    `;
+
+    ventanaImpresion.document.write(contenidoHTML);
+    ventanaImpresion.document.close();
+    
+    ventanaImpresion.onload = () => {
+      setTimeout(() => {
+        ventanaImpresion.print();
+        ventanaImpresion.close();
+      }, 500);
+    };
+  };
+
+  // Funciones para calificar empresa
+  const handleCalificarEmpresa = (aplicacion) => {
+    setEmpresaACalificar(aplicacion);
+    setCalificacion(0);
+    setCalificacionHover(0);
+    setComentarioCalificacion('');
+    setShowCalificarModal(true);
+  };
+
+  const enviarCalificacion = async () => {
+    if (calificacion === 0) {
+      alert('Por favor selecciona una calificación');
+      return;
+    }
+
+    try {
+      setEnviandoCalificacion(true);
+      await usuarioApi.calificarEmpresa({
+        aplicacion_id: empresaACalificar.id,
+        calificacion: calificacion,
+        comentario: comentarioCalificacion
+      });
+
+      alert('Calificación enviada exitosamente');
+      setShowCalificarModal(false);
+      cargarAplicaciones(); // Recargar aplicaciones
+    } catch (err) {
+      alert('Error al enviar calificación: ' + err.message);
+    } finally {
+      setEnviandoCalificacion(false);
+    }
+  };
+
+  // Funciones para reportar empresa
+  const handleReportarEmpresa = (aplicacion) => {
+    setEmpresaAReportar(aplicacion);
+    setCategoriaReporte('');
+    setDescripcionReporte('');
+    setShowReportarModal(true);
+  };
+
+  const enviarReporte = async () => {
+    if (!categoriaReporte || !descripcionReporte.trim()) {
+      alert('Por favor completa todos los campos del reporte');
+      return;
+    }
+
+    try {
+      setEnviandoReporte(true);
+      await usuarioApi.reportarEmpresa({
+        aplicacion_id: empresaAReportar.id,
+        categoria: categoriaReporte,
+        descripcion: descripcionReporte
+      });
+
+      alert('Reporte enviado exitosamente. Será revisado por nuestro equipo.');
+      setShowReportarModal(false);
+      cargarAplicaciones(); // Recargar aplicaciones
+    } catch (err) {
+      alert('Error al enviar reporte: ' + err.message);
+    } finally {
+      setEnviandoReporte(false);
+    }
+  };
+
+  // Componente de estrellas para calificación
+  const StarRating = ({ rating, setRating, hover, setHover, readonly = false }) => {
+    return (
+      <div className="d-flex">
+        {[1, 2, 3, 4, 5].map((star) => (
+          <FaStar
+            key={star}
+            size={30}
+            className={`cursor-pointer ${star <= (hover || rating) ? 'text-warning' : 'text-muted'}`}
+            onClick={() => !readonly && setRating(star)}
+            onMouseEnter={() => !readonly && setHover(star)}
+            onMouseLeave={() => !readonly && setHover(0)}
+            style={{ cursor: readonly ? 'default' : 'pointer' }}
+          />
+        ))}
+      </div>
+    );
+  };
+
+  // Filtros combinados y ordenados por urgencia
+  const trabajosFiltrados = trabajos
+    .filter(trabajo => {
+      const coincideBusqueda = busqueda === '' || 
+                            trabajo.nombre_puesto.toLowerCase().includes(busqueda.toLowerCase()) ||
+                            trabajo.empresa.toLowerCase().includes(busqueda.toLowerCase());
+      
+      const ubicacionEmpresa = trabajo.empresa_ubicacion || trabajo.ubicacion || '';
+      const coincideUbicacion = filtroUbicacion === '' || 
+                              ubicacionEmpresa.toLowerCase().includes(filtroUbicacion.toLowerCase());
+      
+      const coincideArea = filtroArea === '' || filtroArea === 'todas' ||
+                          trabajo.area_trabajo === areas.find(a => a.id == filtroArea)?.nombre;
+      return coincideBusqueda && coincideUbicacion && coincideArea;
+    })
+    .sort((a, b) => {
+      if (a.urgente && !b.urgente) return -1;
+      if (!a.urgente && b.urgente) return 1;
+      return new Date(b.fecha_publicacion) - new Date(a.fecha_publicacion);
+    });
 
   // Cargar datos iniciales
   useEffect(() => {
@@ -131,26 +426,25 @@ const Usr = () => {
 
   // Manejar clic en "Ver detalles y postularse"
   const handleVerDetalles = async (trabajo) => {
-  try {
-    console.log('Verificando aplicación para empleo ID:', trabajo.id);
-    
-    // Verificar si ya aplicó a este empleo específico
-    const response = await empleosUsuarioApi.verificarAplicacionExistente(trabajo.id);
-    console.log('Respuesta verificación:', response);
-    
-    const detalleResponse = await empleosUsuarioApi.obtenerDetalleEmpleo(trabajo.id);
-    console.log('Detalles del empleo:', detalleResponse);
-    
-    setTrabajoSeleccionado({
-      ...detalleResponse.empleo,
-      ya_aplico: response.ya_aplico
-    });
-    setShowModal(true);
-  } catch (err) {
-    console.error('Error al cargar detalles del empleo:', err);
-    alert('Error al cargar detalles del empleo: ' + err.message);
-  }
-};
+    try {
+      console.log('Verificando aplicación para empleo ID:', trabajo.id);
+      
+      const response = await empleosUsuarioApi.verificarAplicacionExistente(trabajo.id);
+      console.log('Respuesta verificación:', response);
+      
+      const detalleResponse = await empleosUsuarioApi.obtenerDetalleEmpleo(trabajo.id);
+      console.log('Detalles del empleo:', detalleResponse);
+      
+      setTrabajoSeleccionado({
+        ...detalleResponse.empleo,
+        ya_aplico: response.ya_aplico
+      });
+      setShowModal(true);
+    } catch (err) {
+      console.error('Error al cargar detalles del empleo:', err);
+      alert('Error al cargar detalles del empleo: ' + err.message);
+    }
+  };
 
   // Manejar cambio de archivo CV
   const handleArchivoChange = (e) => {
@@ -164,59 +458,56 @@ const Usr = () => {
   };
 
   const handleAplicar = async () => {
-  if (!archivoCV) {
-    alert('Por favor seleccione su CV en formato PDF');
-    return;
-  }
-
-  // Verificar nuevamente si ya aplicó a este empleo específico
-  try {
-    const verificacion = await empleosUsuarioApi.verificarAplicacionExistente(trabajoSeleccionado.id);
-    if (verificacion.ya_aplico) {
-      alert('Ya has aplicado a este empleo específico');
+    if (!archivoCV) {
+      alert('Por favor seleccione su CV en formato PDF');
       return;
     }
-  } catch (err) {
-    console.error('Error verificando aplicación:', err);
-  }
 
-  try {
-    setEnviandoAplicacion(true);
-    
-    console.log('Convirtiendo PDF a base64...');
-    const pdfResponse = await empleosUsuarioApi.convertirPdfABase64(archivoCV);
-    console.log('PDF convertido exitosamente');
-    
-    console.log('Enviando aplicación al empleo ID:', trabajoSeleccionado.id);
-    await empleosUsuarioApi.aplicarEmpleo(trabajoSeleccionado.id, pdfResponse.base64_content);
-    console.log('Aplicación enviada exitosamente');
-    
-    setAplicacionExitosa(true);
-    
-    // Actualizar el estado del trabajo seleccionado
-    setTrabajoSeleccionado(prev => ({
-      ...prev,
-      ya_aplico: true
-    }));
-    
-    setTimeout(() => {
-      setShowModal(false);
-      setAplicacionExitosa(false);
-      setArchivoCV(null);
-      setTrabajoSeleccionado(null);
-      // Recargar aplicaciones si estamos en ese tab
-      if (activeTab === 'aplicaciones') {
-        cargarAplicaciones();
+    try {
+      const verificacion = await empleosUsuarioApi.verificarAplicacionExistente(trabajoSeleccionado.id);
+      if (verificacion.ya_aplico) {
+        alert('Ya has aplicado a este empleo específico');
+        return;
       }
-    }, 2000);
-    
-  } catch (err) {
-    console.error('Error detallado:', err);
-    alert('Error al enviar aplicación: ' + err.message);
-  } finally {
-    setEnviandoAplicacion(false);
-  }
-};
+    } catch (err) {
+      console.error('Error verificando aplicación:', err);
+    }
+
+    try {
+      setEnviandoAplicacion(true);
+      
+      console.log('Convirtiendo PDF a base64...');
+      const pdfResponse = await empleosUsuarioApi.convertirPdfABase64(archivoCV);
+      console.log('PDF convertido exitosamente');
+      
+      console.log('Enviando aplicación al empleo ID:', trabajoSeleccionado.id);
+      await empleosUsuarioApi.aplicarEmpleo(trabajoSeleccionado.id, pdfResponse.base64_content);
+      console.log('Aplicación enviada exitosamente');
+      
+      setAplicacionExitosa(true);
+      
+      setTrabajoSeleccionado(prev => ({
+        ...prev,
+        ya_aplico: true
+      }));
+      
+      setTimeout(() => {
+        setShowModal(false);
+        setAplicacionExitosa(false);
+        setArchivoCV(null);
+        setTrabajoSeleccionado(null);
+        if (activeTab === 'aplicaciones') {
+          cargarAplicaciones();
+        }
+      }, 2000);
+      
+    } catch (err) {
+      console.error('Error detallado:', err);
+      alert('Error al enviar aplicación: ' + err.message);
+    } finally {
+      setEnviandoAplicacion(false);
+    }
+  };
 
   // Manejar eliminación de aplicación
   const handleEliminarAplicacion = (aplicacion) => {
@@ -229,7 +520,7 @@ const Usr = () => {
       await usuarioApi.cancelarAplicacion(aplicacionAEliminar.id);
       setShowConfirmDelete(false);
       setAplicacionAEliminar(null);
-      cargarAplicaciones(); // Recargar la lista
+      cargarAplicaciones();
     } catch (err) {
       alert('Error al cancelar aplicación: ' + err.message);
     }
@@ -325,7 +616,7 @@ const Usr = () => {
                   </InputGroup.Text>
                   <Form.Control
                     type="text"
-                    placeholder="Ubicación..."
+                    placeholder="Ubicación de la empresa..."
                     value={filtroUbicacion}
                     onChange={(e) => setFiltroUbicacion(e.target.value)}
                   />
@@ -354,7 +645,6 @@ const Usr = () => {
           
           {/* Filtros rápidos */}
           <div className="mb-4 d-flex flex-wrap gap-2">
-            
             <Button variant="outline-secondary" onClick={() => {
               setBusqueda('');
               setFiltroUbicacion('');
@@ -392,16 +682,26 @@ const Usr = () => {
                 <h5 className="m-0">
                   {trabajosFiltrados.length} {trabajosFiltrados.length === 1 ? 'oferta' : 'ofertas'} encontradas
                 </h5>
-                <small className="text-muted">Ordenados por más recientes</small>
+                <small className="text-muted">Ordenados por urgentes primero y más recientes</small>
               </div>
               
               {/* Listado de trabajos */}
               <Row xs={1} md={2} lg={3} className="g-4">
                 {trabajosFiltrados.map((trabajo) => (
                   <Col key={trabajo.id}>
-                    <Card className="h-100 shadow-sm border-0">
+                    <Card className={`h-100 shadow-sm border-0 position-relative hover-effect ${trabajo.urgente ? 'border-warning border-2' : ''}`}>
+                      {/* Badge de urgente en la esquina superior derecha */}
+                      {trabajo.urgente && (
+                        <div className="position-absolute top-0 end-0 m-2">
+                          <Badge bg="warning" text="dark" className="px-2 py-1 fw-bold">
+                            <FaExclamationTriangle className="me-1" />
+                            URGENTE
+                          </Badge>
+                        </div>
+                      )}
+                      
                       <Card.Body className="d-flex flex-column">
-                        <div className="mb-3">
+                        <div className="mb-3" style={{ paddingTop: trabajo.urgente ? '25px' : '0' }}>
                           <h5 className="card-title text-primary fw-bold mb-1">
                             {trabajo.nombre_puesto}
                           </h5>
@@ -411,7 +711,7 @@ const Usr = () => {
                           </p>
                           <p className="text-muted mb-1">
                             <FaMapMarkerAlt className="me-2" />
-                            {trabajo.ubicacion}
+                            {trabajo.empresa_ubicacion || trabajo.ubicacion}
                           </p>
                           <p className="text-success fw-bold mb-2">
                             <FaMoneyBillWave className="me-2" />
@@ -431,10 +731,18 @@ const Usr = () => {
                           </Badge>
                         </div>
                         
-                        <p className="text-muted small">
+                        <p className="text-muted small flex-grow-1">
                           {trabajo.descripcion?.substring(0, 100)}...
                         </p>
+
+                        <div className="mt-auto">
+                          <small className="text-muted">
+                            <FaClock className="me-1" />
+                            Publicado {formatFecha(trabajo.fecha_publicacion)}
+                          </small>
+                        </div>
                       </Card.Body>
+                      
                       <Card.Footer className="bg-white border-0">
                         <Button 
                           variant="primary" 
@@ -481,7 +789,7 @@ const Usr = () => {
         <Tab eventKey="aplicaciones" title={`Mis Aplicaciones (${misAplicaciones.length})`}>
           <div className="mb-4">
             <h2>Mis Aplicaciones</h2>
-            <p className="text-muted">Aquí puedes ver el estado de todas tus postulaciones</p>
+            <p className="text-muted">Aquí puedes ver el estado de todas tus postulaciones y calificar/reportar empresas</p>
           </div>
 
           {cargandoAplicaciones ? (
@@ -530,16 +838,40 @@ const Usr = () => {
                         </Badge>
                       </td>
                       <td>
-                        {aplicacion.estado !== 'cancelado' && (
+                        <div className="d-flex gap-1">
+                          {aplicacion.estado !== 'cancelado' && (
+                            <Button
+                              variant="outline-danger"
+                              size="sm"
+                              onClick={() => handleEliminarAplicacion(aplicacion)}
+                            >
+                              <FaTrash className="me-1" />
+                              Cancelar
+                            </Button>
+                          )}
+                          
+                          {/* Botón para calificar empresa */}
                           <Button
-                            variant="outline-danger"
+                            variant="outline-warning"
                             size="sm"
-                            onClick={() => handleEliminarAplicacion(aplicacion)}
+                            onClick={() => handleCalificarEmpresa(aplicacion)}
+                            title="Calificar empresa"
                           >
-                            <FaTrash className="me-1" />
-                            Cancelar
+                            <FaStar className="me-1" />
+                            Calificar
                           </Button>
-                        )}
+
+                          {/* Botón para reportar empresa */}
+                          <Button
+                            variant="outline-secondary"
+                            size="sm"
+                            onClick={() => handleReportarEmpresa(aplicacion)}
+                            title="Reportar empresa"
+                          >
+                            <FaFlag className="me-1" />
+                            Reportar
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -553,7 +885,19 @@ const Usr = () => {
       {/* MODAL: VER DETALLES Y APLICAR */}
       <Modal show={showModal} onHide={() => setShowModal(false)} size="lg">
         <Modal.Header closeButton>
-          <Modal.Title>Detalles del Empleo</Modal.Title>
+          <Modal.Title className="d-flex justify-content-between align-items-center w-100">
+            <span>Detalles del Empleo</span>
+            <Button
+              variant="outline-secondary"
+              size="sm"
+              onClick={handleImprimirPDF}
+              className="d-flex align-items-center"
+              disabled={!trabajoSeleccionado}
+            >
+              <FaPrint className="me-1" />
+              Imprimir PDF
+            </Button>
+          </Modal.Title>
         </Modal.Header>
         <Modal.Body>
           {trabajoSeleccionado && (
@@ -572,7 +916,15 @@ const Usr = () => {
               
               <Row>
                 <Col md={8}>
-                  <h3 className="text-primary">{trabajoSeleccionado.nombre_puesto}</h3>
+                  <div className="d-flex justify-content-between align-items-start mb-3">
+                    <h3 className="text-primary">{trabajoSeleccionado.nombre_puesto}</h3>
+                    {trabajoSeleccionado.urgente && (
+                      <Badge bg="warning" text="dark" className="ms-2">
+                        <FaExclamationTriangle className="me-1" /> VACANTE URGENTE
+                      </Badge>
+                    )}
+                  </div>
+                  
                   <div className="mb-3">
                     <div className="mb-2">
                       <FaBuilding className="me-2 text-muted" />
@@ -696,6 +1048,160 @@ const Usr = () => {
         </Modal.Body>
       </Modal>
 
+      {/* MODAL: CALIFICAR EMPRESA */}
+      <Modal show={showCalificarModal} onHide={() => setShowCalificarModal(false)}>
+        <Modal.Header closeButton>
+          <Modal.Title>Calificar Empresa</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {empresaACalificar && (
+            <>
+              <h5>Califica tu experiencia con:</h5>
+              <p><strong>{empresaACalificar.empresa}</strong></p>
+              <p className="text-muted">Puesto: {empresaACalificar.puesto}</p>
+              
+              <Form.Group className="mb-3">
+                <Form.Label>Calificación (1-5 estrellas)</Form.Label>
+                <div className="d-flex align-items-center">
+                  <StarRating 
+                    rating={calificacion}
+                    setRating={setCalificacion}
+                    hover={calificacionHover}
+                    setHover={setCalificacionHover}
+                  />
+                  <span className="ms-3 text-muted">
+                    {calificacion > 0 && (
+                      <>
+                        {calificacion}/5 - 
+                        {calificacion === 1 && ' Muy malo'}
+                        {calificacion === 2 && ' Malo'}
+                        {calificacion === 3 && ' Regular'}
+                        {calificacion === 4 && ' Bueno'}
+                        {calificacion === 5 && ' Excelente'}
+                      </>
+                    )}
+                  </span>
+                </div>
+              </Form.Group>
+
+              <Form.Group className="mb-3">
+                <Form.Label>Comentario (opcional)</Form.Label>
+                <Form.Control
+                  as="textarea"
+                  rows={3}
+                  placeholder="Comparte tu experiencia con esta empresa..."
+                  value={comentarioCalificacion}
+                  onChange={(e) => setComentarioCalificacion(e.target.value)}
+                  maxLength={500}
+                />
+                <Form.Text className="text-muted">
+                  {comentarioCalificacion.length}/500 caracteres
+                </Form.Text>
+              </Form.Group>
+            </>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowCalificarModal(false)}>
+            Cancelar
+          </Button>
+          <Button 
+            variant="warning" 
+            onClick={enviarCalificacion}
+            disabled={enviandoCalificacion || calificacion === 0}
+          >
+            {enviandoCalificacion ? (
+              <>
+                <Spinner size="sm" className="me-2" />
+                Enviando...
+              </>
+            ) : (
+              <>
+                <FaStar className="me-2" />
+                Enviar Calificación
+              </>
+            )}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* MODAL: REPORTAR EMPRESA */}
+      <Modal show={showReportarModal} onHide={() => setShowReportarModal(false)}>
+        <Modal.Header closeButton>
+          <Modal.Title className="text-danger">
+            <FaExclamationCircle className="me-2" />
+            Reportar Empresa
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {empresaAReportar && (
+            <>
+              <Alert variant="warning">
+                <small>
+                  Los reportes son revisados por nuestro equipo. Por favor, proporciona información veraz y detallada.
+                </small>
+              </Alert>
+              
+              <h5>Reportar problema con:</h5>
+              <p><strong>{empresaAReportar.empresa}</strong></p>
+              <p className="text-muted">Puesto: {empresaAReportar.puesto}</p>
+              
+              <Form.Group className="mb-3">
+                <Form.Label>Categoría del reporte *</Form.Label>
+                <Form.Select
+                  value={categoriaReporte}
+                  onChange={(e) => setCategoriaReporte(e.target.value)}
+                  required
+                >
+                  <option value="">Selecciona una categoría</option>
+                  {Object.entries(categoriasReporte).map(([key, value]) => (
+                    <option key={key} value={key}>{value}</option>
+                  ))}
+                </Form.Select>
+              </Form.Group>
+
+              <Form.Group className="mb-3">
+                <Form.Label>Descripción del problema *</Form.Label>
+                <Form.Control
+                  as="textarea"
+                  rows={4}
+                  placeholder="Describe detalladamente el problema que experimentaste con esta empresa..."
+                  value={descripcionReporte}
+                  onChange={(e) => setDescripcionReporte(e.target.value)}
+                  maxLength={1000}
+                  required
+                />
+                <Form.Text className="text-muted">
+                  {descripcionReporte.length}/1000 caracteres. Sé específico y objetivo.
+                </Form.Text>
+              </Form.Group>
+            </>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowReportarModal(false)}>
+            Cancelar
+          </Button>
+          <Button 
+            variant="danger" 
+            onClick={enviarReporte}
+            disabled={enviandoReporte || !categoriaReporte || !descripcionReporte.trim()}
+          >
+            {enviandoReporte ? (
+              <>
+                <Spinner size="sm" className="me-2" />
+                Enviando...
+              </>
+            ) : (
+              <>
+                <FaFlag className="me-2" />
+                Enviar Reporte
+              </>
+            )}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
       {/* MODAL: CONFIRMAR ELIMINACIÓN */}
       <Modal show={showConfirmDelete} onHide={() => setShowConfirmDelete(false)}>
         <Modal.Header closeButton>
@@ -744,6 +1250,12 @@ const Usr = () => {
           background-color: #3498db;
           border-color: #3498db;
           color: white;
+        }
+        .card {
+          position: relative;
+        }
+        .cursor-pointer {
+          cursor: pointer;
         }
       `}</style>
     </Container>
