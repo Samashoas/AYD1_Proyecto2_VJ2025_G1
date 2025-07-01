@@ -12,7 +12,7 @@ build:python-app:
     - docker system prune -a -f
     - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USER" --password-stdin
     - docker build -t "$DOCKER_USER/ayd1-python-cicd" ./Fase2/Backend
-    - docker push "$DOCKER_USER/AYD1_P2_BACKEND"
+    - docker push "$DOCKER_USER/ayd1_p2_backend"
     - echo "---------------FINAL DE COMPILACIÓN BACKEND PYTHON--------------------"
   tags:
     - CICD_G1
@@ -41,9 +41,9 @@ deploy:python-app:
     - echo "---------------INICIO DE DEPLOY--------------------"
     - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USER" --password-stdin
     - docker container prune -f
-    - docker pull "$DOCKER_USER/AYD1_P2_BACKEND:latest"
-    - if [ "$(docker ps -aq -f name=^AYD1_P2_BACKEND$)" ]; then docker stop AYD1_P2_BACKEND && docker rm AYD1_P2_BACKEND; fi
-    - docker run -d --name AYD1_P2_BACKEND --restart unless-stopped -p 5000:5000 \
+    - docker pull "$DOCKER_USER/ayd1_p2_backend:latest"
+    - if [ "$(docker ps -aq -f name=^ayd1_p2_backend$)" ]; then docker stop ayd1_p2_backend && docker rm ayd1_p2_backend; fi
+    - docker run -d --name ayd1_p2_backend --restart unless-stopped -p 5000:5000 \
         -e DB_USER=admin \
         -e DB_PASSWORD=$DB_PASSWORD \
         -e DB_HOST=techtrabajog1.c3o2y2yem9vz.us-east-2.rds.amazonaws.com \
@@ -52,7 +52,7 @@ deploy:python-app:
         -e ADMIN_EMAIL=admin@gmail.com \
         -e ADMIN_PASSWORD=Contra01 \
         -e ADMIN_FILE_PASSWORD=ContraSegura123 \
-        "$DOCKER_USER/AYD1_P2_BACKEND:latest"
+        "$DOCKER_USER/ayd1_p2_backend:latest"
     - echo "---------------FINAL DE DEPLOY--------------------"
   tags:
     - CICD_G1
