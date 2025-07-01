@@ -205,7 +205,11 @@ export const empleosUsuarioApi = {
     const response = await fetch(`${API_BASE_URL}/usuario/calificar-empresa`, {
       method: 'POST',
       headers: getAuthHeaders(),
-      body: JSON.stringify(datosCalificacion)
+      body: JSON.stringify({
+        aplicacion_id: datosCalificacion.aplicacion_id,
+        calificacion: datosCalificacion.calificacion,
+        descripcion: datosCalificacion.comentario || datosCalificacion.descripcion
+      })
     });
     return handleResponse(response);
   },
@@ -223,7 +227,18 @@ export const empleosUsuarioApi = {
     const response = await fetch(`${API_BASE_URL}/usuario/reportar-empresa`, {
       method: 'POST',
       headers: getAuthHeaders(),
-      body: JSON.stringify(datosReporte)
+      body: JSON.stringify({
+        aplicacion_id: datosReporte.aplicacion_id,
+        categoria_reporte_id: datosReporte.categoria || datosReporte.categoria_reporte_id,
+        descripcion: datosReporte.descripcion
+      })
+    });
+    return handleResponse(response);
+  },
+
+  obtenerCategoriasReportesEmpresas: async () => {
+    const response = await fetch(`${API_BASE_URL}/usuario/categorias-reportes-empresas`, {
+      headers: getAuthHeaders()
     });
     return handleResponse(response);
   }

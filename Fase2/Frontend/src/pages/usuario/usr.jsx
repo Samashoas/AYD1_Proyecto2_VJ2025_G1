@@ -68,6 +68,7 @@ const Usr = () => {
   const [descripcionReporte, setDescripcionReporte] = useState('');
   const [enviandoCalificacion, setEnviandoCalificacion] = useState(false);
   const [enviandoReporte, setEnviandoReporte] = useState(false);
+  const [categoriasReportesAPI, setCategoriasReportesAPI] = useState([]);
 
   // Función para cerrar sesión
   const handleLogout = () => {
@@ -338,11 +339,16 @@ const Usr = () => {
       return;
     }
 
+    if (descripcionReporte.trim().length < 10) {
+      alert('La descripción debe tener al menos 10 caracteres');
+      return;
+    }
+
     try {
       setEnviandoReporte(true);
       await usuarioApi.reportarEmpresa({
         aplicacion_id: empresaAReportar.id,
-        categoria: categoriaReporte,
+        categoria_reporte_id: parseInt(categoriaReporte),
         descripcion: descripcionReporte
       });
 
@@ -406,6 +412,7 @@ const Usr = () => {
   useEffect(() => {
     cargarEmpleos();
     cargarAreas();
+    cargarCategoriasReportes();
   }, []);
 
   // Cargar aplicaciones cuando se selecciona el tab
@@ -440,9 +447,10 @@ const Usr = () => {
   const cargarCategoriasReportes = async () => {
     try {
       const response = await usuarioApi.obtenerCategoriasReportesEmpresas();
-      setCategoriasReportes(response.categorias || []);
+      setCategoriasReportesAPI(response.categorias || []);
     } catch (err) {
       console.error("Error al cargar categorías de reportes:", err);
+      setCategoriasReportesAPI([]);
     }
   };
   
@@ -1233,9 +1241,19 @@ const Usr = () => {
                   required
                 >
                   <option value="">Selecciona una categoría</option>
-                  {Object.entries(categoriasReporte).map(([key, value]) => (
-                    <option key={key} value={key}>{value}</option>
-                  ))}
+                  {categoriasReportesAPI.length > 0 ? (
+                    // Usar categorías de la API si están disponibles
+                    categoriasReportesAPI.map((categoria) => (
+                      <option key={categoria.id} value={categoria.id}>
+                        {categoria.categoria}
+                      </option>
+                    ))
+                  ) : (
+                    // Fallback a categorías estáticas
+                    Object.entries(categoriasReporte).map(([key, value]) => (
+                      <option key={key} value={key}>{value}</option>
+                    ))
+                  )}
                 </Form.Select>
               </Form.Group>
 
@@ -1251,7 +1269,7 @@ const Usr = () => {
                   required
                 />
                 <Form.Text className="text-muted">
-                  {descripcionReporte.length}/1000 caracteres. Sé específico y objetivo.
+                  {descripcionReporte.length}/1000 caracteres. Mínimo 20 caracteres.
                 </Form.Text>
               </Form.Group>
             </>
@@ -1264,7 +1282,7 @@ const Usr = () => {
           <Button 
             variant="danger" 
             onClick={enviarReporte}
-            disabled={enviandoReporte || !categoriaReporte || !descripcionReporte.trim()}
+            disabled={enviandoReporte || !categoriaReporte || descripcionReporte.trim().length < 20}
           >
             {enviandoReporte ? (
               <>
