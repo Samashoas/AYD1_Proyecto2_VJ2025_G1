@@ -1,12 +1,29 @@
-# -----------------DEFINICIÓN DE STAGES--------------------
 stages:
-  - test
   - build
+  - test
   - deploy
 
+# -----------------BUILD--------------------
+build:python-app:
+  stage: build
+  script:
+    - echo "---------------INICIO DE COMPILACIÓN BACKEND PYTHON--------------------"
+    - if [ "$(docker ps -q)" ]; then docker stop $(docker ps -aq); fi
+    - docker system prune -a -f
+    - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USER" --password-stdin
+    - docker build -t "$DOCKER_USER/ayd1-python-cicd" ./Fase2/Backend
+    - docker push "$DOCKER_USER/AYD1_P2_BACKEND"
+    - echo "---------------FINAL DE COMPILACIÓN BACKEND PYTHON--------------------"
+  tags:
+    - CICD_G1
+  only:
+    refs:
+      - Develop
+
+# -----------------TEST--------------------
 test:example:
   stage: test
-  needs: ["build:example"]
+  needs: ["build:python-app"]
   script:
     - echo "---------------INICIO DE TEST--------------------"
     - echo "---------------FINAL DE TEST--------------------"
@@ -16,204 +33,29 @@ test:example:
     refs:
       - Develop
 
-build:example:
-  stage: build
+# -----------------DEPLOY--------------------
+deploy:python-app:
+  stage: deploy
+  needs: ["test:docker-compose-test"]
   script:
-    - echo "---------------INICIO DE COMPILACIÓN DE CAPA MEDIA--------------------"
-    - echo "---------------INTERMEDIO DE LA COMPILACIÓN---------------------------"
-    - echo "---------------FINAL DE COMPILACIÓN DE CAPA MEDIA--------------------"
-    - echo "---------------FINAL DE COMPILACIÓN DE CAPA MEDIAX2--------------------"
+    - echo "---------------INICIO DE DEPLOY--------------------"
+    - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USER" --password-stdin
+    - docker container prune -f
+    - docker pull "$DOCKER_USER/AYD1_P2_BACKEND:latest"
+    - if [ "$(docker ps -aq -f name=^AYD1_P2_BACKEND$)" ]; then docker stop AYD1_P2_BACKEND && docker rm AYD1_P2_BACKEND; fi
+    - docker run -d --name AYD1_P2_BACKEND --restart unless-stopped -p 5000:5000 \
+        -e DB_USER=admin \
+        -e DB_PASSWORD=$DB_PASSWORD \
+        -e DB_HOST=techtrabajog1.c3o2y2yem9vz.us-east-2.rds.amazonaws.com \
+        -e DB_PORT=3306 \
+        -e DB_NAME=TechTrabajo \
+        -e ADMIN_EMAIL=admin@gmail.com \
+        -e ADMIN_PASSWORD=Contra01 \
+        -e ADMIN_FILE_PASSWORD=ContraSegura123 \
+        "$DOCKER_USER/AYD1_P2_BACKEND:latest"
+    - echo "---------------FINAL DE DEPLOY--------------------"
   tags:
     - CICD_G1
   only:
     refs:
       - Develop
-
-# Realiza el deploy de los servicios en kubernetes en el namespace de testk8s en el cluster de GCP
-deploy:deploy_app:
-  stage: deploy
-  script:
-    - echo "---------------INICIO DE DEPLOY--------------------"
-    - echo "---------------FINAL DE DEPLOY--------------------"
-  only:
-    refs:
-      - CICD_G1
-  tags:
-    - Develop
-  
-variables:
-  DB_USER=admin
-  DB_PASSWORD=AYD1_G1_Proyecto2F2
-  DB_HOST=techtrabajog1.c3o2y2yem9vz.us-east-2.rds.amazonaws.com
-  DB_PORT=3306
-  DB_NAME=TechTrabajo
-  ADMIN_EMAIL=admin@gmail.com
-  ADMIN_PASSWORD=Contra01
-  ADMIN_FILE_PASSWORD=ContraSegura123
-
-test:
-  stage: test
-  image: docker:latest
-  services:
-    - docker:dind
-  before_script:
-    - apk add --no-cache python3 py3-pip docker-compose
-    - cd Backend
-  script:
-    - echo "✅ Levantando contenedores para pruebas..."
-    - docker-compose up --build -d
-    - sleep 15
-    - docker exec backend-container python -m unittest discover -s tests
-  only:
-    - main
-    - develop
-    - feature/runner
-
-build:
-  stage: build
-
-
-# Mi archivo .gitlab-ci.yaml vean si les sirve
-# Con odio, Larios
-
-# stages:
-#   - test
-#   - build
-#   - deploy
-
-# variables:
-#   DOCKER_HOST: tcp://docker:2375
-#   DOCKER_TLS_CERTDIR: ""
-#   DOCKER_DRIVER: overlay2
-#   COMPOSE_HTTP_TIMEOUT: 200
-#   IMAGEN_CLIENTES: jonatangonzalez0/backend-clientes-ms
-#   IMAGEN_VENTAS: jonatangonzalez0/backend-ventas-ms
-#   IMAGEN_VENDEDORES: jonatangonzalez0/backend-vendedores-ms
-#   IMAGEN_INVENTARIO: jonatangonzalez0/backend-inventario-ms
-#   IMAGEN_LOGIN: jonatangonzalez0/backend-login-ms
-#   IMAGEN_CLIENTE_GATEWAY: jonatangonzalez0/backend-cliente-gateway
-  
-# test:
-#   stage: test
-#   image: docker:latest
-#   services:
-#     - docker:dind
-#   before_script:
-#   - apk add --no-cache docker-compose nodejs npm
-#   - cd backend
-#   script:
-#     - echo "✅ Levantando contenedores para pruebas..."
-#     - docker-compose up --build -d
-#     - sleep 15
-#     - docker exec backend-clientes-ms-1 npm run test
-#   only:
-#     - main
-#     - develop
-#     - feature/cicd
-
-# build:
-#   stage: build
-#   image: docker:latest
-#   services:
-#     - docker:dind
-#   before_script:
-#     - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
-#   script:
-#     # Crear .env base desde variables de entorno CI/CD
-#     - |
-#       cat <<EOF > backend/.env
-#       CLIENT_GATEWAY_PORT=$CLIENT_GATEWAY_PORT
-#       PORT=$PORT
-#       NATS_SERVERS=$NATS_SERVERS
-#       DATABASE_URL=$DATABASE_URL
-#       EOF
-
-#     - cp backend/.env backend/clientes-ms/.env
-#     - cp backend/.env backend/ventas-ms/.env
-#     - cp backend/.env backend/vendedores-ms/.env
-#     - cp backend/.env backend/inventario-ms/.env
-#     - cp backend/.env backend/login-ms/.env
-#     - cp backend/.env backend/client-gateway/.env
-
-#     - docker build -t $IMAGEN_CLIENTES backend/clientes-ms
-#     - docker tag $IMAGEN_CLIENTES $IMAGEN_CLIENTES:latest
-#     - docker push $IMAGEN_CLIENTES
-
-#     - docker build -t $IMAGEN_VENTAS backend/ventas-ms
-#     - docker tag $IMAGEN_VENTAS $IMAGEN_VENTAS:latest
-#     - docker push $IMAGEN_VENTAS
-
-#     - docker build -t $IMAGEN_VENDEDORES backend/vendedores-ms
-#     - docker tag $IMAGEN_VENDEDORES $IMAGEN_VENDEDORES:latest
-#     - docker push $IMAGEN_VENDEDORES
-
-#     - docker build -t $IMAGEN_INVENTARIO backend/inventario-ms
-#     - docker tag $IMAGEN_INVENTARIO $IMAGEN_INVENTARIO:latest
-#     - docker push $IMAGEN_INVENTARIO
-
-#     - docker build -t $IMAGEN_LOGIN backend/login-ms
-#     - docker tag $IMAGEN_LOGIN $IMAGEN_LOGIN:latest
-#     - docker push $IMAGEN_LOGIN
-
-#     - docker build -t $IMAGEN_CLIENTE_GATEWAY backend/client-gateway
-#     - docker tag $IMAGEN_CLIENTE_GATEWAY $IMAGEN_CLIENTE_GATEWAY:latest
-#     - docker push $IMAGEN_CLIENTE_GATEWAY
-#   only:
-#     - main
-#     - develop
-#     - feature/cicd
-
-
-# deploy-infraestructura:
-#   stage: deploy
-#   image: ubuntu:latest
-#   before_script:
-#     - echo $AWS_ACCESS_KEY_ID
-#     - echo $AWS_SECRET_ACCESS_KEY
-#     - apt-get update
-#     - apt-get install unzip wget -y
-#     - wget https://releases.hashicorp.com/terraform/1.10.3/terraform_1.10.3_linux_amd64.zip
-#     - unzip -o terraform_1.10.3_linux_amd64.zip 
-#     - mv terraform /usr/local/bin/
-#     - terraform --version
-#     - cd archivos_terraform
-#   script:
-#     - echo "🔧 Inicializando Terraform"
-#     - terraform init
-#     - terraform apply -auto-approve
-#     - echo -n "IP_EC2=" > ip.env
-#     - terraform output -raw public_ip >> ip.env
-#     - cd ..
-#   artifacts:
-#     paths:
-#       - archivos_terraform/ip.env
-#   only:
-#     - main
-#     - develop
-#     - feature/cicd
-
-# deploy-software:
-#   stage: deploy
-#   tags:
-#     - deploy_ayd
-#   image: python:3.10
-#   needs:
-#     - job: deploy-infraestructura
-#       artifacts: true
-#   dependencies: 
-#     - deploy-infraestructura
-#   before_script:
-#     - echo "🔑 Configurando Ansible"
-#     - . archivos_terraform/ip.env
-#     - cd archivos_ansible
-#     - pip install ansible
-#     - echo "$SSH" > ssh_key.pem
-#     - chmod 600 ssh_key.pem
-#     - echo "[web]" > inventory.ini
-#     - echo "$IP_EC2 ansible_user=ubuntu ansible_ssh_private_key_file=ssh_key.pem" >> inventory.ini
-#   script:
-#     - ansible-playbook -i inventory.ini site.yml
-#   only:
-#     - main
-#     - develop
-#     - feature/cicd
