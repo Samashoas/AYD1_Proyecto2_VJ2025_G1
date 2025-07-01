@@ -49,4 +49,4 @@ deploy:python-app:
     - CICD_G1
   only:
     refs:
-      - Develop
+      - main
