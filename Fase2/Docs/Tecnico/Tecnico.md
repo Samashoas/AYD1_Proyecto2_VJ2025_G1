@@ -802,4 +802,5 @@ Amazon EC2 proporciona capacidad de cómputo escalable en la nube. Es el servici
 Este componente es intuitivo, modular y diseñado para facilitar la búsqueda y gestión de empleos por parte de los usuarios.
  
 Agradecimientos especiales: [Agradecimientos](https://medium.com/@dabeenp22/aws-access-denied-by-ec2-instance-connect-fadf6db9b5ef)
+
 v2.0.0
