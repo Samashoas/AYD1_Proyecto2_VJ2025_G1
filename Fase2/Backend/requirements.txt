@@ -1,0 +1,9 @@
+flask
+flask-cors
+flask-sqlalchemy
+flask-bcrypt
+flask-jwt-extended
+flask-mail
+python-dotenv
+sqlalchemy
+pymysql
