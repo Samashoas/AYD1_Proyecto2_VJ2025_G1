@@ -58,14 +58,25 @@ export const empresaAuth = {
     const result = await handleResponse(response);
     return result;
   },
-  obtenerperfil: async () => {
+
+  // Obtener perfil completo de la empresa
+  obtenerPerfil: async () => {
     const response = await fetch(`${API_BASE_URL}/empresa/perfil`, {
       method: 'GET',
       headers: getAuthHeaders()
     });
     return handleResponse(response);
-  }
+  },
 
+  // Actualizar perfil de la empresa
+  actualizarPerfil: async (datosActualizacion) => {
+    const response = await fetch(`${API_BASE_URL}/empresa/perfil`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(datosActualizacion)
+    });
+    return handleResponse(response);
+  }
 };
 
 // Mapeo de giros de negocio (debe coincidir con la base de datos)
@@ -146,7 +157,7 @@ export const empleosEmpresaApi = {
         ]
       };
     }
-},
+  },
 
   // Publicar nuevo empleo
   publicarEmpleo: async (formData) => {
