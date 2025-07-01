@@ -1,0 +1,52 @@
+stages:
+  - build
+  - test
+  - deploy
+
+# -----------------BUILD--------------------
+build:python-app:
+  stage: build
+  script:
+    - echo "---------------INICIO DE COMPILACIÓN BACKEND PYTHON--------------------"
+    - if [ "$(docker ps -q)" ]; then docker stop $(docker ps -aq); fi
+    - docker system prune -a -f
+    - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USER" --password-stdin
+    - docker build -t "$DOCKER_USER/ayd1_p2_backend" ./Fase2/Backend
+    - docker push "$DOCKER_USER/ayd1_p2_backend"
+    - echo "---------------FINAL DE COMPILACIÓN BACKEND PYTHON--------------------"
+  tags:
+    - CICD_G1
+  only:
+    refs:
+      - Develop
+
+# -----------------TEST--------------------
+test:example:
+  stage: test
+  needs: ["build:python-app"]
+  script:
+    - echo "---------------INICIO DE TEST--------------------"
+    - echo "---------------FINAL DE TEST--------------------"
+  tags:
+    - CICD_G1
+  only:
+    refs:
+      - Develop
+
+# -----------------DEPLOY--------------------
+deploy:python-app:
+  stage: deploy
+  needs: ["test:example"]
+  script:
+    - echo "---------------INICIO DE DEPLOY--------------------"
+    - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USER" --password-stdin
+    - docker container prune -f
+    - docker pull "$DOCKER_USER/ayd1_p2_backend:latest"
+    - if [ "$(docker ps -aq -f name=^ayd1_p2_backend$)" ]; then docker stop ayd1_p2_backend && docker rm ayd1_p2_backend; fi
+    - docker run -d --name ayd1_p2_backend --restart unless-stopped -p 5000:5000 -e DB_USER=admin -e DB_PASSWORD=$DB_PASSWORD -e DB_HOST=techtrabajog1.c3o2y2yem9vz.us-east-2.rds.amazonaws.com -e DB_PORT=3306 -e DB_NAME=TechTrabajo -e ADMIN_EMAIL=admin@gmail.com -e ADMIN_PASSWORD=Contra01 -e ADMIN_FILE_PASSWORD=ContraSegura123 "$DOCKER_USER/ayd1_p2_backend:latest"
+    - echo "---------------FINAL DE DEPLOY--------------------"
+  tags:
+    - CICD_G1
+  only:
+    refs:
+      - main
